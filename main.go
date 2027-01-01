@@ -84,9 +84,9 @@ func main() {
 	}
 
 	platform.ConfigureRendering()
-	platform.SetProgramName(app.ID, app.Name)
-	// Wayland shows the window's icon from the desktop entry named after the
-	// program name, which has to be there before the window is.
+	platform.SetProgramName(platform.DesktopID, app.Name)
+	// Wayland shows the window's icon from the desktop entry named after its
+	// app id, which has to be there before the window is.
 	if err := app.InstallDesktopEntry(); err != nil {
 		log.Printf("desktop entry: %v", err)
 	}
@@ -113,7 +113,7 @@ func main() {
 		// A second Hermit, started to open an nxm:// link from a "Mod Manager
 		// Download" button, hands the link to the one running and quits.
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "io.github.omka1337." + app.ID,
+			UniqueID: platform.DesktopID,
 			OnSecondInstanceLaunch: func(data application.SecondInstanceData) {
 				for _, arg := range data.Args {
 					if strings.HasPrefix(strings.ToLower(arg), "nxm://") {
@@ -130,6 +130,7 @@ func main() {
 		},
 		Name:        app.Name,
 		Description: "BepInEx mod manager for Linux",
+		Linux:       application.LinuxOptions{ApplicationID: platform.DesktopID},
 		Services: []application.Service{
 			application.NewService(app.NewInfoService(b.github)),
 			application.NewService(b.lib),

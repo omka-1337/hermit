@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"os"
 	"os/exec"
+	"path/filepath"
 )
 
 // originalEnvVar is set by Hermit's first AppRun hook in the AppImage to the
@@ -48,6 +49,17 @@ func OriginalWorkingDir() string {
 	}
 	dir, _ := os.Getwd()
 	return dir
+}
+
+// inAppImage reports whether path is inside the mounted AppImage Hermit runs
+// from.
+func inAppImage(path string) bool {
+	appDir := os.Getenv("APPDIR")
+	if appDir == "" {
+		return false
+	}
+	rel, err := filepath.Rel(appDir, path)
+	return err == nil && filepath.IsLocal(rel)
 }
 
 // Command prepares an external program (xdg-open, notify-send, ...) with the

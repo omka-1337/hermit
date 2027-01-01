@@ -21,6 +21,9 @@
 - A game outside Steam that Hermit starts itself, through PortProton, has no section about launch options on its
   page any more.
 - The pictures of mods on Nexus Mods load after switching to another game.
+- The AppImage puts Hermit into the applications menu, where it took the desktop entry it carries inside for one a
+  package had installed and added none.
+- Hermit's windows have its icon in the taskbar on Wayland: they name themselves as its desktop entry is named.
 - The AppImage shows pictures from the web, and opens Nexus Mods' pages in its window, on distributions other than
   Ubuntu and its kin: it carries the module WebKit needs for https:// addresses.
 - Mods of Unreal Engine 3 games work. Skins and suits, downloadable content of their own, go into a folder of the

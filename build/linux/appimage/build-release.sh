@@ -32,7 +32,7 @@ Exec=hermit
 Icon=hermit
 Categories=Game;Utility;
 Terminal=false
-StartupWMClass=org.wails.hermit
+StartupWMClass=io.github.omka1337.hermit
 DESKTOP
 
 # WebKit starts helper processes from a directory compiled into the library.

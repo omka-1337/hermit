@@ -6,11 +6,17 @@ import (
 	"path/filepath"
 )
 
+// DesktopID is the app id of Hermit's windows, and their class under X11.
+const DesktopID = "io.github.omka1337.hermit"
+
 // DesktopFile is Hermit's own desktop entry. A Wayland compositor shows a
-// window's icon from the desktop entry named after the window's app id,
-// which for Hermit is the name of its executable, hermit; packages install
-// this entry, an AppImage or a build of one's own does not.
-const DesktopFile = "hermit.desktop"
+// window's icon from the desktop entry named after the window's app id;
+// packages install this entry, an AppImage or a build of one's own does not.
+const DesktopFile = DesktopID + ".desktop"
+
+// oldDesktopFile is the entry Hermit 0.4.0 and older put in place, which no
+// window had the app id of.
+const oldDesktopFile = "hermit.desktop"
 
 // IconName is the name of Hermit's icon in the icon theme.
 const IconName = "hermit"
@@ -18,6 +24,8 @@ const IconName = "hermit"
 // InstallDesktopEntry puts Hermit's desktop entry, starting exe, and its
 // icon into the user's data folder dataHome, unless one of the system's
 // data folders dataDirs has the entry already, as a package installs it.
+// Those inside the AppImage, which AppRun adds, do not count: the desktop
+// does not see the entry the image carries.
 // Files that are already as they should be are left alone, so it costs
 // nothing after the first start; it reports whether it wrote anything.
 func InstallDesktopEntry(dataHome string, dataDirs []string, exe string, icon []byte) (bool, error) {
@@ -25,6 +33,9 @@ func InstallDesktopEntry(dataHome string, dataDirs []string, exe string, icon []
 		return false, nil
 	}
 	for _, dir := range dataDirs {
+		if inAppImage(dir) {
+			continue
+		}
 		if _, err := os.Stat(filepath.Join(dir, "applications", DesktopFile)); err == nil {
 			return false, nil
 		}
@@ -36,9 +47,9 @@ func InstallDesktopEntry(dataHome string, dataDirs []string, exe string, icon []
 		"Exec=" + desktopQuote(exe) + "\n" +
 		"Icon=" + IconName + "\n" +
 		"Categories=Game;Utility;\n" +
-		"StartupWMClass=hermit\n" +
+		"StartupWMClass=" + DesktopID + "\n" +
 		"Terminal=false\n"
-	wrote := false
+	wrote := removeOldEntry(filepath.Join(dataHome, "applications", oldDesktopFile))
 	for _, f := range []struct {
 		path string
 		data []byte
@@ -70,4 +81,14 @@ func InstallDesktopEntry(dataHome string, dataDirs []string, exe string, icon []
 		Command("dbus-send", "--session", "--type=signal", "/KIconLoader", "org.kde.KIconLoader.iconChanged", "int32:0").Run()
 	}
 	return wrote, nil
+}
+
+// removeOldEntry deletes the entry at path if an older Hermit made it, so
+// that the menu does not have Hermit twice; one of the user's own stays.
+func removeOldEntry(path string) bool {
+	entry, err := os.ReadFile(path)
+	if err != nil || !bytes.Contains(entry, []byte("\nComment=Mod manager for Linux\n")) || !bytes.Contains(entry, []byte("\nStartupWMClass=hermit\n")) {
+		return false
+	}
+	return os.Remove(path) == nil
 }

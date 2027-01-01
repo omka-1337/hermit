@@ -22,7 +22,7 @@ contents:
   - src: "./build/appicon.png"
     dst: "/usr/share/icons/hicolor/128x128/apps/hermit.png"
   - src: "./build/linux/hermit.desktop"
-    dst: "/usr/share/applications/hermit.desktop"
+    dst: "/usr/share/applications/io.github.omka1337.hermit.desktop"
 
 # Default dependencies for the GTK4 + WebKitGTK 6.0 stack (Ubuntu 24.04+ / Debian 13+)
 depends:

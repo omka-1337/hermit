@@ -8,6 +8,6 @@ Terminal=false
 Type=Application
 Icon=hermit
 Categories=Utility;
-StartupWMClass=hermit
+StartupWMClass=io.github.omka1337.hermit
 
  

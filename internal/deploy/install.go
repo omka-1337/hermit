@@ -173,6 +173,9 @@ type Shape struct {
 	// stands for the first folder the game has there; an archive can hold
 	// several bundles side by side.
 	Bundles map[string][]string
+	// BundleName names the bundle in dir when an archive is one with no
+	// folder around it, "" for it to have the mod's name.
+	BundleName func(dir string) string
 	// Game is the game's folder, which a "*" of Bundles is looked up in.
 	Game string
 	// Foreign are the names and extensions of files by which an archive is
@@ -297,6 +300,8 @@ func (sh Shape) Layout(dir, name string) ([]Part, bool, error) {
 		own := name
 		if dir != top {
 			own = filepath.Base(dir)
+		} else if sh.BundleName != nil {
+			own = firstNonEmpty(sh.BundleName(dir), name)
 		}
 		if to, ok := sh.bundle(dir, own); ok {
 			return []Part{{From: dir, To: to}}, false, nil

@@ -18,6 +18,7 @@ import (
 	"hermit/internal/library"
 	"hermit/internal/modinstall"
 	"hermit/internal/platform"
+	"hermit/internal/redengine"
 )
 
 // Wrapper runs a game command (Steam's %command%) with the active profile of
@@ -65,6 +66,16 @@ func (w *Wrapper) Run(args []string) int {
 		// Tools look for their own files next to themselves.
 		dir = filepath.Dir(command[len(command)-1])
 	}
+	if setupErr == nil && plan.REDmod != nil {
+		logger.Printf("deploying REDmod mods: %q", plan.REDmod)
+		if code := runCommand(plan.REDmod, plan.Env, dir, logger); code == 0 {
+			plan.Command = append(slices.Clone(plan.Command), redengine.ModdedFlag)
+		} else {
+			w.warn(logger, "REDmod mods were not loaded", fmt.Errorf("REDmod could not deploy them (exit code %d)", code))
+		}
+	} else if setupErr == nil && plan.REDmodErr != nil {
+		w.warn(logger, "REDmod mods were not loaded", plan.REDmodErr)
+	}
 	code := runCommand(plan.Command, plan.Env, dir, logger)
 	if plan.GameID != "" {
 		if err := w.Cleanup(plan.GameID); err != nil {
@@ -72,6 +83,14 @@ func (w *Wrapper) Run(args []string) int {
 		}
 	}
 	return code
+}
+
+// warn tells the user of mods left out of a game that starts all the same.
+func (w *Wrapper) warn(logger *log.Logger, summary string, err error) {
+	logger.Printf("%s: %v", summary, err)
+	if w.Notify != nil {
+		w.Notify(summary, err.Error())
+	}
 }
 
 func parseArgs(args []string) (gameID string, tool bool, command []string, err error) {
@@ -110,6 +129,10 @@ type Plan struct {
 	// GameID is what Cleanup needs to finish the session.
 	GameID    string
 	ProfileID string
+	// REDmod is run before Command, which then gets redengine.ModdedFlag,
+	// for a game with REDmod mods; REDmodErr says why it cannot be.
+	REDmod    []string
+	REDmodErr error
 }
 
 // nativeLaunchers are scripts that BepInEx packs for native Linux games ship in
@@ -179,6 +202,9 @@ func (w *Wrapper) Prepare(gameID string, command, env []string, pid int, logOut 
 			return plan, err
 		}
 		session.Deployed, modded = true, true
+		if game.Engine == library.EngineRED && !tool {
+			plan.REDmod, plan.REDmodErr = redmodCommand(game, profile, profileDir, command)
+		}
 	case game.Runtime == library.RuntimeNative:
 		launcher, err := nativeLauncher(profileDir)
 		if err != nil {
@@ -329,17 +355,24 @@ func (w *Wrapper) findGame(gameID string, command []string) (library.Game, error
 // folder, or one of names wherever it is, for a game folder Steam reaches by
 // another path.
 func withExecutable(command []string, gamePath, exe string, names ...string) []string {
+	i := executableIndex(command, gamePath, names...)
+	if i < 0 {
+		return command
+	}
+	out := append([]string(nil), command...)
+	out[i] = exe
+	return out
+}
+
+// executableIndex is where the game file withExecutable replaces is in
+// command, -1 when it is not there.
+func executableIndex(command []string, gamePath string, names ...string) int {
 	inGame := filepath.Clean(gamePath) + string(filepath.Separator)
-	for i, arg := range command {
+	return slices.IndexFunc(command, func(arg string) bool {
 		base := filepath.Base(arg)
 		named := slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, base) })
-		if named || (strings.HasPrefix(arg, inGame) && strings.EqualFold(filepath.Ext(arg), ".exe")) {
-			out := append([]string(nil), command...)
-			out[i] = exe
-			return out
-		}
-	}
-	return command
+		return named || (strings.HasPrefix(arg, inGame) && strings.EqualFold(filepath.Ext(arg), ".exe"))
+	})
 }
 
 // withDLLOverride adds a Wine DLL override unless the DLL is already configured.

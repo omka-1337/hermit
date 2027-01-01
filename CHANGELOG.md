@@ -9,6 +9,8 @@
   which stay. Custom content and scripts install as single .package and .ts4script files as well as from archives.
 - The status bar shows when Hermit is loading something, from disk or into memory — as it starts, on F5, opening a
   page — with a bar running in its accent colour, where downloads show theirs.
+- REDmod mods for Cyberpunk 2077: they install into the game's mods folder, and REDmod deploys them before the game
+  starts. One installed before needs installing again.
 - The pictures of mods on Nexus Mods shimmer while they load, fade in once they are there, and show a broken picture
   if they do not come.
 

@@ -440,6 +440,77 @@ func TestRunREDengineGame(t *testing.T) {
 	}
 }
 
+func TestRunREDmod(t *testing.T) {
+	tmp := t.TempDir()
+	lib, err := library.New(filepath.Join(tmp, "lib"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gamePath := filepath.Join(tmp, "Cyberpunk 2077")
+	for _, f := range []string{"bin/x64/Cyberpunk2077.exe", "REDprelauncher.exe", "tools/redmod/bin/redMod.exe"} {
+		mkfile(t, filepath.Join(gamePath, f))
+	}
+	game, err := lib.AddGame("Cyberpunk 2077", gamePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profileDir, _ := lib.ProfileDir(game.ID, game.ActiveProfile)
+	mkfile(t, filepath.Join(profileDir, "mods", "npcs", "mods", "NPCs Gone Wild", "info.json"))
+	enable := func(on bool) {
+		if _, err := lib.UpdateProfile(game.ID, game.ActiveProfile, func(p *library.Profile) error {
+			p.Mods = []library.Mod{{ID: "npcs", Name: "NPCs", Enabled: on, Active: on}}
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report := filepath.Join(tmp, "report")
+	// Steam's reaper runs what follows its own arguments.
+	reaper := filepath.Join(tmp, "reaper")
+	if err := os.WriteFile(reaper, []byte("#!/bin/sh\nshift 3\nexec \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// What runs the game's files, as Proton does: notes what it is given.
+	proton := filepath.Join(tmp, "proton")
+	run := func(redmodCode string) string {
+		t.Helper()
+		os.Remove(report)
+		script := "#!/bin/sh\necho \"$@\" >> '" + report + "'\ncase $1 in *redMod.exe) mkdir -p r6/cache/modded; echo x > r6/cache/modded/mods.json; exit " + redmodCode + ";; esac\n"
+		if err := os.WriteFile(proton, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		t.Chdir(gamePath)
+		w := &Wrapper{Lib: lib, Installer: modinstall.NewInstaller(lib, nil, nil)}
+		w.Run([]string{"--game", game.ID, "--", reaper, "SteamLaunch", "AppId=1091500", "--", proton, filepath.Join(gamePath, "REDprelauncher.exe"), "--launcher-skip"})
+		data, _ := os.ReadFile(report)
+		return string(data)
+	}
+	game1 := filepath.Join(gamePath, "REDprelauncher.exe") + " --launcher-skip"
+	deployed := filepath.Join(gamePath, "tools/redmod/bin/redMod.exe") + " deploy -root=Z:" + gamePath + " -mod=NPCs Gone Wild\n"
+	cache := filepath.Join(profileDir, "overwrite", "r6", "cache", "modded", "mods.json")
+
+	enable(true)
+	if got := run("0"); got != deployed+game1+" -modded\n" {
+		t.Errorf("with a REDmod mod ran:\n%s", got)
+	}
+	if _, err := os.Stat(cache); err != nil {
+		t.Errorf("what REDmod made is not kept: %v", err)
+	}
+	if _, err := os.Lstat(filepath.Join(gamePath, "mods")); err == nil {
+		t.Error("the mods folder is still in the game")
+	}
+	if got := run("1"); got != deployed+game1+"\n" {
+		t.Errorf("with REDmod failing ran:\n%s", got)
+	}
+	enable(false)
+	if got := run("0"); got != game1+"\n" {
+		t.Errorf("without REDmod mods ran:\n%s", got)
+	}
+	if _, err := os.Stat(cache); err == nil {
+		t.Error("what REDmod made of mods gone is still there")
+	}
+}
+
 func TestWithExecutable(t *testing.T) {
 	game := "/games/Skyrim Special Edition"
 	steam := []string{"/steam/reaper", "SteamLaunch", "AppId=489830", "--", "/steam/proton", "waitforexitandrun", game + "/SkyrimSELauncher.exe"}

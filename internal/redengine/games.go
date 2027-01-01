@@ -49,6 +49,8 @@ var Games = []Game{
 			Within: map[string]string{
 				"cyber_engine_tweaks": "bin/x64/plugins/cyber_engine_tweaks",
 			},
+			Bundles:    map[string][]string{modsDir: {infoFile}},
+			BundleName: infoName,
 		},
 	},
 }

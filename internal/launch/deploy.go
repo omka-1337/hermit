@@ -12,6 +12,7 @@ import (
 	"hermit/internal/creation"
 	"hermit/internal/deploy"
 	"hermit/internal/library"
+	"hermit/internal/redengine"
 )
 
 // deployFile keeps what deploying a game's mods changed for its session in
@@ -79,6 +80,44 @@ func deployMods(game library.Game, profile library.Profile, profileDir, dataDir 
 		return command, env, nil
 	}
 	return withLoader(command, game.Path, cg), env, nil
+}
+
+// redmodCommand is the command that has REDmod deploy the mods of its own a
+// REDengine game has, those of the profile and the user's, before command
+// starts the game; nil when there are none. What REDmod made for a session
+// before is then removed, for the game not to have scripts of mods gone.
+func redmodCommand(game library.Game, profile library.Profile, profileDir string, command []string) ([]string, error) {
+	var mods []string
+	for _, m := range profile.Mods {
+		if m.Enabled && !m.Separator {
+			mods = append(mods, m.ID)
+		}
+	}
+	names := redengine.REDmods(game.Path, deploy.Folders(profileDir, mods))
+	if len(names) == 0 {
+		return nil, os.RemoveAll(filepath.Join(profileDir, deploy.OverwriteDir, filepath.FromSlash(redengine.REDmodCache)))
+	}
+	tool := filepath.Join(game.Path, filepath.FromSlash(redengine.REDmodTool))
+	if _, err := os.Stat(tool); err != nil {
+		return nil, errors.New("the game has no REDmod, which the mods in its mods folder need; install the REDmod DLC from Steam")
+	}
+	if _, ok := portProtonExe(command); ok {
+		return nil, errors.New("Hermit cannot run REDmod, which the mods in the game's mods folder need, through PortProton")
+	}
+	modding, _ := game.Modding()
+	i := executableIndex(command, game.Path, append([]string{filepath.Base(game.Executable)}, modding.Launchers...)...)
+	if i < 0 {
+		return nil, errors.New("the command does not say how to run REDmod, which the mods in the game's mods folder need")
+	}
+	// Steam takes its reaper's process for the game: REDmod runs without it.
+	start := 0
+	for j := 0; j+1 < i; j++ {
+		if appIDArg.MatchString(command[j]) && command[j+1] == "--" {
+			start = j + 2
+		}
+	}
+	out := append([]string(nil), command[start:i]...)
+	return append(append(out, tool), redengine.DeployArgs(game.Path, names)...), nil
 }
 
 // withNativeDLLs has Wine load the DLLs linked beside the game's executable

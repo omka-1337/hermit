@@ -37,6 +37,22 @@ static int is_web(const char *uri) {
 	return g_str_has_prefix(uri, "https://") || g_str_has_prefix(uri, "http://");
 }
 
+// allow_media lets the page view is about to open at uri have video and sound
+// elements only where Nexus Mods signs its users in: Cloudflare's check of
+// the sign-in form fails in a browser without them, and the form plays
+// nothing. Addresses elsewhere, such as the frame of that check, change
+// nothing. It has to be asked before the page loads: once it does, the view
+// still gives the address of the page before when that one led to it.
+static void allow_media(WebKitWebView *view, const char *uri) {
+	GUri *u = g_uri_parse(uri, G_URI_FLAGS_NONE, NULL);
+	if (u == NULL)
+		return;
+	const char *host = g_uri_get_host(u);
+	if (host != NULL && (g_str_equal(host, "nexusmods.com") || g_str_has_suffix(host, ".nexusmods.com")))
+		webkit_settings_set_enable_media(webkit_web_view_get_settings(view), g_str_equal(host, "users.nexusmods.com"));
+	g_uri_unref(u);
+}
+
 // on_decide_policy hands nxm:// links to Hermit instead of following them,
 // and opens in the same view what a page would open in a window of its own.
 static gboolean on_decide_policy(WebKitWebView *view, WebKitPolicyDecision *decision, WebKitPolicyDecisionType type, gpointer data) {
@@ -62,6 +78,7 @@ static gboolean on_decide_policy(WebKitWebView *view, WebKitPolicyDecision *deci
 		webkit_policy_decision_ignore(decision);
 		return TRUE;
 	}
+	allow_media(view, uri);
 	return FALSE;
 }
 
@@ -120,7 +137,8 @@ static HermitBrowser *hermit_browser_new(void *window, const char *dataDir, cons
 
 	// No sound or video: the pages are for downloading, and without the
 	// audio output of GStreamer's good plugins, missing from many systems,
-	// WebKit's process of a page that plays any crashes.
+	// WebKit's process of a page that plays any crashes. allow_media makes
+	// the one exception.
 	WebKitSettings *settings = webkit_web_view_get_settings(view);
 	webkit_settings_set_enable_media(settings, FALSE);
 	webkit_settings_set_enable_webaudio(settings, FALSE);

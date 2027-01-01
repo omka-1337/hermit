@@ -41,6 +41,13 @@ WEBKIT_DIR="$(pkg-config --variable=libdir webkitgtk-6.0)/webkitgtk-6.0"
 mkdir -p "$APPDIR$WEBKIT_DIR"
 cp -r "$WEBKIT_DIR/." "$APPDIR$WEBKIT_DIR/"
 
+# GIO loads TLS from a module, which nothing links to, and looks for it where
+# Ubuntu keeps it: without one of its own WebKit opens no https:// address on
+# other distributions, such as the pictures of mods.
+GIO_MODULES="$APPDIR/usr/lib/gio/modules"
+mkdir -p "$GIO_MODULES"
+cp "$(pkg-config --variable=giomoduledir gio-2.0)/libgiognutls.so" "$GIO_MODULES/"
+
 echo "==> Deploying libraries"
 cd "$WORK"
 wget -q -O linuxdeploy "https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
@@ -51,6 +58,7 @@ DEPLOY_GTK_VERSION=4 NO_STRIP=1 ./linuxdeploy --appdir "$APPDIR" \
   --executable "$APPDIR$WEBKIT_DIR/WebKitWebProcess" \
   --executable "$APPDIR$WEBKIT_DIR/WebKitNetworkProcess" \
   --library "$APPDIR$WEBKIT_DIR/injected-bundle/libwebkitgtkinjectedbundle.so" \
+  --deploy-deps-only "$GIO_MODULES" \
   --desktop-file "$WORK/hermit.desktop" --icon-file "$WORK/hermit.png" \
   --plugin gtk
 
@@ -59,6 +67,7 @@ echo "==> Patching WebKit helper paths"
 # in usr/lib, two and three levels up.
 patchelf --set-rpath '$ORIGIN/../..' "$APPDIR$WEBKIT_DIR/WebKitWebProcess" "$APPDIR$WEBKIT_DIR/WebKitNetworkProcess"
 patchelf --set-rpath '$ORIGIN/../../..' "$APPDIR$WEBKIT_DIR/injected-bundle/libwebkitgtkinjectedbundle.so"
+patchelf --set-rpath '$ORIGIN/../..' "$GIO_MODULES/libgiognutls.so"
 
 # "/usr/lib/..." becomes "././/lib/...": same length, resolved from $APPDIR/usr,
 # which the last AppRun hook makes the working directory.
@@ -81,6 +90,7 @@ cat > "$APPDIR/apprun-hooks/zz-hermit-workdir.sh" <<'HOOK'
 if [ "${HERMIT_GDK_BACKEND+set}" = set ]; then export GDK_BACKEND="$HERMIT_GDK_BACKEND"; else unset GDK_BACKEND; fi
 unset HERMIT_GDK_BACKEND GTK_THEME
 export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
+export GIO_EXTRA_MODULES="$APPDIR/usr/lib/gio/modules${GIO_EXTRA_MODULES:+:$GIO_EXTRA_MODULES}"
 cd "$APPDIR/usr"
 HOOK
 

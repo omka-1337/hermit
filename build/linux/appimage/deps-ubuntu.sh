@@ -12,7 +12,7 @@ export DEBIAN_FRONTEND=noninteractive
 $SUDO apt-get update
 $SUDO apt-get install -y --no-install-recommends \
   ca-certificates curl wget file xz-utils git build-essential pkg-config patchelf \
-  libgtk-4-dev libwebkitgtk-6.0-dev librsvg2-common desktop-file-utils
+  libgtk-4-dev libwebkitgtk-6.0-dev glib-networking librsvg2-common desktop-file-utils
 
 if ! command -v go >/dev/null || ! go version | grep -q "go${GO_VERSION}"; then
   curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | $SUDO tar -C /usr/local -xz

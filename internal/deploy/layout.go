@@ -43,4 +43,8 @@ type Target struct {
 	// Engine 3 games: the game reads, for the session, its own file with
 	// the mods' merged into it. It goes with Replace.
 	Merge []string
+	// Copied are files of the game mods change where they are, as redscript
+	// does with the game's compiled scripts, slash-separated from the game
+	// folder: a session has a copy of each, dropped after it.
+	Copied []string
 }

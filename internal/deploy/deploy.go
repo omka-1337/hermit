@@ -42,6 +42,9 @@ type State struct {
 	// relative to the game folder; each waits beside its place under its
 	// name with OriginalSuffix added.
 	Replaced []string `json:"replaced,omitempty"`
+	// Copied are the target's Copied files the session has a copy of,
+	// relative to the game folder; the game's own wait as Replaced ones do.
+	Copied []string `json:"copied,omitempty"`
 }
 
 // source is the file of a mod that wins a path.
@@ -140,7 +143,42 @@ func Deploy(gamePath, profileDir string, mods []string, t Target) (State, error)
 		}
 		s.Links = append(s.Links, rel)
 	}
+	for _, rel := range t.Copied {
+		target := foldJoin(gamePath, rel)
+		if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() {
+			continue // not there, or a mod's
+		}
+		rel, _ := filepath.Rel(gamePath, target)
+		if err := setCopy(target); err != nil {
+			Undeploy(gamePath, t, s)
+			return State{}, fmt.Errorf("copying %s for the session: %w", rel, err)
+		}
+		s.Copied = append(s.Copied, rel)
+	}
 	return s, nil
+}
+
+// setCopy sets the game's file at target aside and puts a copy in its place,
+// as old as it is.
+func setCopy(target string) error {
+	original := target + OriginalSuffix
+	if _, err := os.Lstat(original); err == nil {
+		return fmt.Errorf("%s is there already", original)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		return err
+	}
+	if err := os.Rename(target, original); err != nil {
+		return err
+	}
+	if err = copyFile(original, target); err == nil {
+		err = os.Chtimes(target, info.ModTime(), info.ModTime())
+	}
+	if err != nil {
+		return errors.Join(err, os.Rename(original, target))
+	}
+	return nil
 }
 
 // Undeploy removes the links Deploy made, puts back the game's files the
@@ -175,6 +213,13 @@ func Undeploy(gamePath string, t Target, s State) ([]string, error) {
 				errs = append(errs, MoveFile(target, filepath.Join(overwrite, inData)))
 			}
 		}
+		if err := os.Rename(target+OriginalSuffix, target); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			errs = append(errs, err)
+		}
+	}
+
+	for _, rel := range s.Copied {
+		target := filepath.Join(gamePath, rel)
 		if err := os.Rename(target+OriginalSuffix, target); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			errs = append(errs, err)
 		}

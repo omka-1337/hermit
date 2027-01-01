@@ -12,7 +12,8 @@ import (
 
 // Target is where the mods of these games go: into the game folder, where
 // they can take the place of the game's own files, as its configuration.
-var Target = deploy.Target{Replace: true}
+// redscript compiles the scripts of mods into the game's own.
+var Target = deploy.Target{Replace: true, Copied: []string{"r6/cache/final.redscripts"}}
 
 // Game is what differs between the REDengine games.
 type Game struct {

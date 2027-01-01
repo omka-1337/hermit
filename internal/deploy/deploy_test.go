@@ -190,3 +190,30 @@ func TestShapeLayout(t *testing.T) {
 		staged.Remove()
 	}
 }
+
+func TestDeployCopied(t *testing.T) {
+	game, profile := t.TempDir(), t.TempDir()
+	scripts := filepath.Join(game, "r6", "cache", "final.redscripts")
+	os.MkdirAll(filepath.Dir(scripts), 0o755)
+	os.WriteFile(scripts, []byte("game's"), 0o644)
+	target := Target{Replace: true, Copied: []string{"r6/cache/final.redscripts", "r6/cache/missing"}}
+	s, err := Deploy(game, profile, nil, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(scripts); string(data) != "game's" {
+		t.Errorf("the session has %q", data)
+	}
+	// Written where it is, as redscript does.
+	os.WriteFile(scripts, []byte("mods'"), 0o644)
+	captured, err := Undeploy(game, target, s)
+	if err != nil || len(captured) != 0 {
+		t.Errorf("captured %v, %v", captured, err)
+	}
+	if data, _ := os.ReadFile(scripts); string(data) != "game's" {
+		t.Errorf("the game is left with %q", data)
+	}
+	if _, err := os.Lstat(scripts + OriginalSuffix); err == nil {
+		t.Error("the file set aside is still there")
+	}
+}

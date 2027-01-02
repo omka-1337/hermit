@@ -112,6 +112,13 @@ export function OpenFomod(session: string, position: number, total: number): $Ca
 }
 
 /**
+ * Options returns what a profile shares with the game.
+ */
+export function Options(gameID: string, profileID: string): $CancellablePromise<$models.ProfileOptions> {
+    return $Call.ByID(1890533923, gameID, profileID);
+}
+
+/**
  * PrepareInstall unpacks a mod archive for a profile and looks at it. What
  * it unpacked stays until the mod is installed or the install is cancelled.
  */
@@ -176,6 +183,13 @@ export function Rescan(gameID: string, profileID: string): $CancellablePromise<l
  */
 export function RunTool(gameID: string, path: string): $CancellablePromise<void> {
     return $Call.ByID(3380699402, gameID, path);
+}
+
+/**
+ * SetProfileSaves has the profile keep its saves, or play with the game's.
+ */
+export function SetProfileSaves(gameID: string, profileID: string, on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1829455776, gameID, profileID, on);
 }
 
 /**

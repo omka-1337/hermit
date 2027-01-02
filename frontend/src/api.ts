@@ -68,6 +68,11 @@ export function deployed(engine: Engine): boolean {
   );
 }
 
+// ownSaves tells the engines whose profiles can keep saves of their own.
+export function ownSaves(engine: Engine): boolean {
+  return engine === Engine.EngineCreation || engine === Engine.EngineRED;
+}
+
 export function isCancelled(err: unknown): boolean {
   return err instanceof CancelError;
 }

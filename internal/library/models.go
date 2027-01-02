@@ -77,8 +77,8 @@ type Profile struct {
 	// GameINIs plays a Creation Engine profile that has INI files of its own
 	// with the game's instead; the profile's are kept for when it is unset.
 	GameINIs bool `json:"gameInis,omitempty"`
-	// ProfileSaves keeps the saves of a Creation Engine profile in the
-	// profile instead of the game's Saves folder.
+	// ProfileSaves keeps the saves of a profile of a Creation Engine or
+	// REDengine game in the profile instead of the game's folder of saves.
 	ProfileSaves bool `json:"profileSaves,omitempty"`
 }
 

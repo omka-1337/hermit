@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"hermit/internal/deploy"
 	"hermit/internal/library"
 	"hermit/internal/modinstall"
 	"hermit/internal/plugininfo"
@@ -437,6 +438,77 @@ func TestRunREDengineGame(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(profileDir, "overwrite", "bin", "x64", "plugins", "cyber_engine_tweaks.log")); err != nil {
 		t.Errorf("the log written during the session is not in overwrite: %v", err)
+	}
+}
+
+// A profile with saves of its own plays with those, and the game's come back
+// however the session goes.
+func TestRunWithProfileSaves(t *testing.T) {
+	tmp := t.TempDir()
+	lib, err := library.New(filepath.Join(tmp, "lib"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gamePath := filepath.Join(tmp, "Cyberpunk 2077")
+	mkfile(t, filepath.Join(gamePath, "bin", "x64", "Cyberpunk2077.exe"))
+	game, err := lib.AddGame("Cyberpunk 2077", gamePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	profileDir, _ := lib.ProfileDir(game.ID, game.ActiveProfile)
+	mkfile(t, filepath.Join(profileDir, "mods", "coop", "red4ext", "plugins", "coop.dll"))
+	own := func(on bool) {
+		if _, err := lib.UpdateProfile(game.ID, game.ActiveProfile, func(p *library.Profile) error {
+			p.Mods = []library.Mod{{ID: "coop", Name: "Co-op", Enabled: true, Active: true}}
+			p.ProfileSaves = on
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	prefix := filepath.Join(tmp, "compatdata")
+	saves := filepath.Join(prefix, "pfx", "drive_c", "users", "steamuser", "Saved Games", "CD Projekt Red", "Cyberpunk 2077")
+	mkfile(t, filepath.Join(saves, "ManualSave-0", "sav.dat"))
+	t.Setenv("WINEPREFIX", "")
+	report := filepath.Join(tmp, "report")
+	// Notes the saves the game sees, and saves.
+	script := `ls "` + saves + `" > "` + report + `"; ls red4ext/plugins >> "` + report + `"; mkdir -p "` + saves + `/AutoSave-0"; exit 3`
+	t.Chdir(gamePath)
+	run := func() string {
+		t.Helper()
+		var said string
+		w := &Wrapper{Lib: lib, Installer: modinstall.NewInstaller(lib, nil, nil), Notify: func(_, body string) { said = body }}
+		if code := w.Run([]string{"--game", game.ID, "--", "sh", "-c", script, "sh", filepath.Join(gamePath, "bin", "x64", "Cyberpunk2077.exe")}); code != 3 {
+			t.Errorf("exit code %d", code)
+		}
+		for _, p := range []string{filepath.Join(gamePath, "red4ext"), saves + deploy.OriginalSuffix} {
+			if _, err := os.Lstat(p); err == nil {
+				t.Errorf("%s is left after the session", p)
+			}
+		}
+		data, _ := os.ReadFile(report)
+		return string(data) + said
+	}
+
+	t.Setenv("STEAM_COMPAT_DATA_PATH", prefix)
+	own(true)
+	for _, want := range []string{"coop.dll\n", "AutoSave-0\ncoop.dll\n"} {
+		if got := run(); got != want {
+			t.Errorf("the game saw %q, not %q", got, want)
+		}
+		if entries, _ := os.ReadDir(saves); len(entries) != 1 || entries[0].Name() != "ManualSave-0" {
+			t.Errorf("the game is left with the saves %v", entries)
+		}
+	}
+	own(false)
+	if got := run(); got != "ManualSave-0\ncoop.dll\n" {
+		t.Errorf("with the game's saves it saw %q", got)
+	}
+	// Nowhere to put them: the mods do not stay in the game either.
+	own(true)
+	t.Setenv("STEAM_COMPAT_DATA_PATH", filepath.Join(tmp, "nowhere"))
+	if got := run(); !strings.Contains(got, "the profile's own saves") {
+		t.Errorf("without a prefix: %q", got)
 	}
 }
 

@@ -73,13 +73,6 @@ export function OpenLogs(gameID: string): $CancellablePromise<void> {
 }
 
 /**
- * Options returns what a profile shares with the game.
- */
-export function Options(gameID: string, profileID: string): $CancellablePromise<$models.ProfileOptions> {
-    return $Call.ByID(104680936, gameID, profileID);
-}
-
-/**
  * Plugins is the load order of a profile: the plugins the game will load
  * with it, in the order it loads them.
  */
@@ -111,11 +104,4 @@ export function SetPluginActive(gameID: string, profileID: string, name: string,
  */
 export function SetProfileINIs(gameID: string, profileID: string, on: boolean): $CancellablePromise<void> {
     return $Call.ByID(1657825432, gameID, profileID, on);
-}
-
-/**
- * SetProfileSaves has the profile keep its saves, or play with the game's.
- */
-export function SetProfileSaves(gameID: string, profileID: string, on: boolean): $CancellablePromise<void> {
-    return $Call.ByID(3274151575, gameID, profileID, on);
 }

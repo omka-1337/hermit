@@ -33,6 +33,7 @@ installed.
 - A preview of the game folder as the mods will make it, with the mod each file comes from
 - Creation Engine games get their plugins ordered beside the mods, INI files and saves per profile if you like, start
   through their script extender, and can bring in a Mod Organizer 2 instance whole
+- Cyberpunk 2077 profiles can keep their own saves too
 - Tools that come with mods, such as BodySlide or Pandora, run in the game's Proton prefix with the profile in place
 
 **Everywhere**

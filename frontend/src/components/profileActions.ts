@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Dialogs } from "@wailsio/runtime";
-import { confirmDanger, Game, Library, Profile } from "../api";
+import { confirmDanger, Game, Library, ownSaves, Profile } from "../api";
 
 // useProfileActions does what can be done to a profile of a game: making it
 // active, copying, renaming, moving it to another folder and removing it.
@@ -67,7 +67,7 @@ export function useProfileActions(
     run(async () => {
       const ok = await confirmDanger(
         "Remove profile",
-        `Remove profile "${p.name}" with all its installed mods and configs?`,
+        `Remove profile "${p.name}" with all its installed mods${ownSaves(game.engine) ? ", configs and the saves it keeps of its own" : " and configs"}?`,
         "Remove",
       );
       if (!ok) return;

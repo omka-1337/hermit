@@ -286,7 +286,7 @@ func TestDeploySwapsSaves(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(saves, "profile.ess")); err == nil {
 		t.Error("the profile's save is among the game's")
 	}
-	if got := read(t, filepath.Join(profile, SavesDir, "profile.ess")); got != "made in the session" {
+	if got := read(t, filepath.Join(profile, deploy.SavesDir, "profile.ess")); got != "made in the session" {
 		t.Errorf("the profile's save: %q", got)
 	}
 }

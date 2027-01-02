@@ -5,9 +5,11 @@
 package redengine
 
 import (
+	"path/filepath"
 	"strings"
 
 	"hermit/internal/deploy"
+	"hermit/internal/platform"
 )
 
 // Target is where the mods of these games go: into the game folder, where
@@ -27,6 +29,8 @@ type Game struct {
 	Launchers []string
 	// Nexus is the game's part of nexusmods.com, as in its addresses.
 	Nexus string
+	// Saves is the game's folder of saves in the folder of the Windows user.
+	Saves []string
 	// Shape is how archives of the game's mods are laid out.
 	Shape deploy.Shape
 }
@@ -37,6 +41,7 @@ var Games = []Game{
 		Exe:  "bin/x64/Cyberpunk2077.exe", EngineVersion: "4",
 		Launchers: []string{"REDprelauncher.exe", "Cyberpunk2077.exe"},
 		Nexus:     "cyberpunk2077",
+		Saves:     []string{"Saved Games", "CD Projekt Red", "Cyberpunk 2077"},
 		Shape: deploy.Shape{
 			// mods holds REDmod's mods.
 			Folders: []string{"archive", "bin", "engine", "r6", "red4ext", "mods"},
@@ -53,6 +58,22 @@ var Games = []Game{
 			BundleName: infoName,
 		},
 	},
+}
+
+// SavesDir is the game's folder of saves in a Wine prefix, as
+// platform.WineUserDir takes it.
+func (g Game) SavesDir(prefix string) (string, error) {
+	dir, err := platform.WineUserDir(prefix)
+	if err != nil {
+		return "", err
+	}
+	for _, part := range g.Saves {
+		if name, _ := deploy.FindFold(dir, part); name != "" {
+			part = name
+		}
+		dir = filepath.Join(dir, part)
+	}
+	return dir, nil
 }
 
 // Find returns the game whose executable is exe.

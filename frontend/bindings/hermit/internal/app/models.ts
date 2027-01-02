@@ -255,13 +255,13 @@ export interface PreviewSummary {
 }
 
 /**
- * ProfileOptions are the choices a Creation Engine profile makes about what
- * it shares with the game.
+ * ProfileOptions are the choices a profile makes about what it shares with
+ * the game.
  */
 export interface ProfileOptions {
     /**
-     * ProfileINIs is set when the game plays with the profile's own INI
-     * files rather than its own.
+     * ProfileINIs is set when a Creation Engine game plays with the
+     * profile's own INI files rather than its own.
      */
     "profileInis": boolean;
 

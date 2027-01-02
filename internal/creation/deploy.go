@@ -26,7 +26,7 @@ type State struct {
 	// INIs are the game's INI files the profile's replaced for the session.
 	INIs []INISwap `json:"inis,omitempty"`
 	// Saves is the game's Saves folder the profile's replaced.
-	Saves *SavesSwap `json:"saves,omitempty"`
+	Saves *deploy.SavesSwap `json:"saves,omitempty"`
 }
 
 // Deploy links the files of mods into the game's Data folder, as
@@ -57,7 +57,7 @@ func Deploy(gamePath, profileDir string, mods []string, prefix Prefix) (State, e
 		}
 	}
 	if prefix.Saves != "" {
-		if err := s.swapSaves(profileDir, prefix.Saves); err != nil {
+		if s.Saves, err = deploy.SwapSaves(profileDir, prefix.Saves); err != nil {
 			Undeploy(gamePath, s)
 			return State{}, err
 		}
@@ -71,7 +71,7 @@ func Deploy(gamePath, profileDir string, mods []string, prefix Prefix) (State, e
 // during the session, now in the profile's overwrite folder.
 func Undeploy(gamePath string, s State) ([]string, error) {
 	captured, err := deploy.Undeploy(gamePath, Target, s.State)
-	errs := []error{err, s.restoreINIs(), s.restoreSaves()}
+	errs := []error{err, s.restoreINIs(), s.Saves.Restore()}
 	if s.PluginsPath != "" {
 		if s.OriginalPlugins != nil {
 			errs = append(errs, os.WriteFile(s.PluginsPath, []byte(*s.OriginalPlugins), 0o644))

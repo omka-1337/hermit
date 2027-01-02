@@ -241,8 +241,8 @@ export interface Profile {
     "gameInis"?: boolean;
 
     /**
-     * ProfileSaves keeps the saves of a Creation Engine profile in the
-     * profile instead of the game's Saves folder.
+     * ProfileSaves keeps the saves of a profile of a Creation Engine or
+     * REDengine game in the profile instead of the game's folder of saves.
      */
     "profileSaves"?: boolean;
 }

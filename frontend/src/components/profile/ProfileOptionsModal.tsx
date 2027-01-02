@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CreationService, errorMessage, Game, ProfileOptions } from "../../api";
+import { CreationService, Engine, errorMessage, Game, ModListService, ProfileOptions } from "../../api";
 import { ErrorText, Modal, Spinner, Toggle } from "../ui";
 
 type Props = {
@@ -9,16 +9,16 @@ type Props = {
   onClose: () => void;
 };
 
-// ProfileOptionsModal is the settings of a Creation Engine profile: whether
-// it plays with INI files and saves of its own or with the game's, as MO2's
-// profiles choose.
+// ProfileOptionsModal is the settings of a profile: whether it plays with
+// saves of its own or with the game's, and for a Creation Engine game with
+// INI files of its own, as MO2's profiles choose.
 export default function ProfileOptionsModal({ game, profileId, profileName, onClose }: Props) {
   const [options, setOptions] = useState<ProfileOptions | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    CreationService.Options(game.id, profileId)
+    ModListService.Options(game.id, profileId)
       .then(setOptions)
       .catch((err) => setError(errorMessage(err)));
   }, [game.id, profileId]);
@@ -28,7 +28,7 @@ export default function ProfileOptionsModal({ game, profileId, profileName, onCl
     setError("");
     try {
       await action();
-      setOptions(await CreationService.Options(game.id, profileId));
+      setOptions(await ModListService.Options(game.id, profileId));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -48,25 +48,28 @@ export default function ProfileOptionsModal({ game, profileId, profileName, onCl
         )
       ) : (
         <div className="flex flex-col gap-5">
-          <Option
-            title="INI files of the profile's own"
-            checked={options.profileInis}
-            disabled={busy}
-            onChange={(on) => change(() => CreationService.SetProfileINIs(game.id, profileId, on))}
-          >
-            The game plays with the profile's copies of its INI files, and what is changed in its settings stays in the
-            profile. Off, it plays with the game's own, the ones every profile shares; the profile's are kept for when
-            this is on again. The first time, the profile starts from copies of the game's.
-          </Option>
+          {game.engine === Engine.EngineCreation && (
+            <Option
+              title="INI files of the profile's own"
+              checked={options.profileInis}
+              disabled={busy}
+              onChange={(on) => change(() => CreationService.SetProfileINIs(game.id, profileId, on))}
+            >
+              The game plays with the profile's copies of its INI files, and what is changed in its settings stays in the
+              profile. Off, it plays with the game's own, the ones every profile shares; the profile's are kept for when
+              this is on again. The first time, the profile starts from copies of the game's.
+            </Option>
+          )}
           <Option
             title="Saves of the profile's own"
             checked={options.profileSaves}
             disabled={busy}
-            onChange={(on) => change(() => CreationService.SetProfileSaves(game.id, profileId, on))}
+            onChange={(on) => change(() => ModListService.SetProfileSaves(game.id, profileId, on))}
           >
             The game saves into the profile and sees only the profile's saves, so a playthrough stays with the mods it
-            was played with. Off, the game uses its own Saves folder, the one every profile shares. The profile starts
-            with no saves; the game's stay where they are.
+            was played with. Off, the game uses its own saves, the ones every profile shares. The profile starts with
+            no saves; the game's stay where they are. The profile's are kept in its folder, in saves, and go when the
+            profile is removed.
           </Option>
           <ErrorText>{error}</ErrorText>
         </div>

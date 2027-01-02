@@ -11,6 +11,8 @@
   page — with a bar running in its accent colour, where downloads show theirs.
 - REDmod mods for Cyberpunk 2077: they install into the game's mods folder, and REDmod deploys them before the game
   starts. One installed before needs installing again.
+- A Cyberpunk 2077 profile can keep its own saves, as those of Creation Engine games can, chosen in the profile's
+  settings: a co-op playthrough, say, apart from the main one.
 - The pictures of mods on Nexus Mods shimmer while they load, fade in once they are there, and show a broken picture
   if they do not come.
 

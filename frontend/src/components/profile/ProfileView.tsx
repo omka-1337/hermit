@@ -1,6 +1,16 @@
 import { ReactNode, useEffect, useState } from "react";
 import { Events } from "@wailsio/runtime";
-import { deployed, Engine, errorMessage, FolderService, Game, InstallService, ModListService, Profile } from "../../api";
+import {
+  deployed,
+  Engine,
+  errorMessage,
+  FolderService,
+  Game,
+  InstallService,
+  ModListService,
+  ownSaves,
+  Profile,
+} from "../../api";
 import { requestRefresh, useRefresh } from "../../refresh";
 import { packageLabel } from "../../format";
 import { PlayButton } from "../launch";
@@ -160,8 +170,15 @@ export default function ProfileView({
               <IconButton title="Refresh: read the mods and plugins again, as F5 does" onClick={requestRefresh}>
                 <RefreshIcon />
               </IconButton>
-              {game.engine === Engine.EngineCreation && (
-                <IconButton title="Profile settings: INI files and saves of the profile's own" onClick={() => setOptionsOpen(true)}>
+              {ownSaves(game.engine) && (
+                <IconButton
+                  title={
+                    game.engine === Engine.EngineCreation
+                      ? "Profile settings: INI files and saves of the profile's own"
+                      : "Profile settings: saves of the profile's own"
+                  }
+                  onClick={() => setOptionsOpen(true)}
+                >
                   <GearIcon />
                 </IconButton>
               )}

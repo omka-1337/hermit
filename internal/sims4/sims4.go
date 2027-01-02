@@ -8,9 +8,9 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"hermit/internal/deploy"
+	"hermit/internal/platform"
 )
 
 // Exe is the game's executable, slash-separated from the game folder; it
@@ -54,29 +54,10 @@ func DocumentsDir(prefix string) (string, error) {
 	if prefix == "" {
 		return "", errors.New("Hermit does not know the Wine prefix The Sims 4 runs in; choose it in the game's settings")
 	}
-	driveC := filepath.Join(prefix, "drive_c")
-	if fi, err := os.Stat(filepath.Join(prefix, "pfx", "drive_c")); err == nil && fi.IsDir() {
-		driveC = filepath.Join(prefix, "pfx", "drive_c")
-	}
-	users := filepath.Join(driveC, "users")
-	entries, err := os.ReadDir(users)
+	dir, err := platform.WineUserDir(prefix)
 	if err != nil {
-		return "", errors.New(prefix + " is not a Wine prefix: it has no drive_c/users")
+		return "", err
 	}
-	// Proton's user is steamuser; Wine names it after the user on Linux.
-	user := ""
-	for _, e := range entries {
-		if !e.IsDir() || strings.EqualFold(e.Name(), "Public") {
-			continue
-		}
-		if user == "" || e.Name() == "steamuser" {
-			user = e.Name()
-		}
-	}
-	if user == "" {
-		return "", errors.New(prefix + " has no user yet; start the game in it once")
-	}
-	dir := filepath.Join(users, user)
 	docs, _ := deploy.FindFold(dir, "Documents")
 	if docs == "" {
 		docs = "Documents"

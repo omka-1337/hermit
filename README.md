@@ -30,6 +30,8 @@ installed.
 - Browse Nexus Mods from Hermit; a mod's file downloads through a browser inside Hermit's window, or through "Mod
   Manager Download" on the website, and installs into the game's active profile
 - Install from archives — zip, 7z, rar — with FOMOD installers in a window of their own, several archives at once
+- A warning when mods need others the profile lacks, by what their pages on Nexus Mods list and, for Cyberpunk 2077,
+  by the files they are made of
 - A preview of the game folder as the mods will make it, with the mod each file comes from
 - Creation Engine games get their plugins ordered beside the mods, INI files and saves per profile if you like, start
   through their script extender, and can bring in a Mod Organizer 2 instance whole

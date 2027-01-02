@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Browser } from "@wailsio/runtime";
-import { ModListService, confirmDanger, errorMessage, Mod } from "../../api";
+import { ModListService, NexusService, confirmDanger, errorMessage, Mod } from "../../api";
 import ContextMenu, { MenuAnchor, MenuItem } from "../ContextMenu";
 import EditableName from "../EditableName";
 import ImportMO2Modal from "../ImportMO2Modal";
 import { Button, ErrorText, inputClass, Spinner, Toggle } from "../ui";
 import { useRefresh } from "../../refresh";
 import { useProfile } from "./ProfileContext";
+import RequirementsNotice, { RequirementsMark, useMissingRequirements } from "./RequirementsNotice";
 import { useDragReorder } from "./useDragReorder";
 
 // ModListTab lists the mods of a profile of a game whose mods are deployed,
@@ -15,6 +16,7 @@ import { useDragReorder } from "./useDragReorder";
 // folded separator takes its mods along. Separators head groups of the mods
 // after them and fold them away. A right click on a row adds a separator next
 // to it or removes the row.
+// Over them is a warning of mods the enabled ones need and the profile lacks.
 // Clicking a mod shows its conflicts: in green the mods whose files it
 // replaces, in red the ones replacing its files.
 // columns lay out the header and every mod row alike: the grip, the place in
@@ -42,6 +44,7 @@ export default function ModListTab() {
   // conflicts maps each mod to the mods it shares files with, and how many.
   const [conflicts, setConflicts] = useState<Record<string, Record<string, number>>>({});
   const mods = profile.mods ?? [];
+  const missing = useMissingRequirements();
 
   // Which mods share files changes only when mods come or go, not when they
   // are moved or switched on and off.
@@ -233,6 +236,7 @@ export default function ModListTab() {
     <div ref={scroller} className="@container relative h-full overflow-y-auto px-6 pb-3">
       {importModal}
       <ErrorText>{error}</ErrorText>
+      <RequirementsNotice missing={missing} />
       {/* The header stays in place while the list scrolls under it. */}
       <div className="sticky top-0 z-10 -mx-6 bg-zinc-950">
         <div className="flex items-baseline gap-2 px-6 pt-3 pb-1">
@@ -322,6 +326,7 @@ export default function ModListTab() {
               <div className={`flex min-w-0 flex-col ${m.enabled ? "" : "opacity-50"}`}>
                 <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
                   <span className="truncate">{m.name}</span>
+                  <RequirementsMark needs={missing[m.id]} />
                   {busy === m.id && <Spinner />}
                 </span>
                 {m.notes && (
@@ -383,6 +388,19 @@ export default function ModListTab() {
           >
             Add separator below
           </MenuItem>
+          {(menu.mod.ignoredRequirements?.length ?? 0) > 0 && (
+            <MenuItem
+              disabled={busy !== null}
+              onClick={() => {
+                act(menu.mod.id, async () =>
+                  applyProfile(await NexusService.IgnoreRequirements(game.id, profile.id, menu.mod.id, [])),
+                );
+                setMenu(null);
+              }}
+            >
+              Warn of missing mods again
+            </MenuItem>
+          )}
           <MenuItem
             danger
             disabled={busy !== null}

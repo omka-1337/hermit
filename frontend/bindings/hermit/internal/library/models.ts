@@ -183,6 +183,12 @@ export interface Mod {
      * after it, as Mod Organizer 2 groups its list; it has no files.
      */
     "separator"?: boolean;
+
+    /**
+     * IgnoredRequirements are the mods on Nexus Mods this one needs that the
+     * user chose to do without, for Hermit not to warn of them.
+     */
+    "ignoredRequirements"?: number[] | null;
 }
 
 /**

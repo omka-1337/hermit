@@ -13,6 +13,9 @@
   starts. One installed before needs installing again.
 - A Cyberpunk 2077 profile can keep its own saves, as those of Creation Engine games can, chosen in the profile's
   settings: a co-op playthrough, say, apart from the main one.
+- A warning over the list of mods when enabled ones need others the profile does not have on, with a way to get them
+  from Nexus Mods: those their pages on Nexus Mods list, and, for Cyberpunk 2077, the frameworks their files are made
+  for, as Audioware or Input Loader, wherever the mods came from. It can be ignored for a mod.
 - The pictures of mods on Nexus Mods shimmer while they load, fade in once they are there, and show a broken picture
   if they do not come.
 

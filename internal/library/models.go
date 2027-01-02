@@ -111,6 +111,9 @@ type Mod struct {
 	// Separator marks an entry that is not a mod but a heading over the mods
 	// after it, as Mod Organizer 2 groups its list; it has no files.
 	Separator bool `json:"separator,omitempty"`
+	// IgnoredRequirements are the mods on Nexus Mods this one needs that the
+	// user chose to do without, for Hermit not to warn of them.
+	IgnoredRequirements []int `json:"ignoredRequirements,omitempty"`
 }
 
 type ModSourceType string

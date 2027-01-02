@@ -43,6 +43,8 @@ installers) or from Nexus Mods: browsed in Hermit and downloaded through a brows
   DLLs mods put beside the game's executable, as Cyber Engine Tweaks' `version.dll` and RED4ext's `winmm.dll`, are
   loaded through Wine's native overrides. REDmod mods go into `mods`, and Hermit has REDmod, which comes with the
   game, deploy them before the game starts, with `-modded`; not through PortProton. A profile can keep saves of its own.
+  Hermit warns when a mod's files are for a framework the profile lacks — RED4ext, redscript, Cyber Engine Tweaks,
+  ArchiveXL, TweakXL, Input Loader, Audioware: one script made for a missing one keeps those of every mod from loading.
   Cyber Engine Tweaks and RED4ext need a newer Visual C++ runtime than the game installs into its Proton prefix,
   without which their plugins do not load: `protontricks 1091500 vcrun2022 d3dcompiler_47` puts it there.
 - Unreal Engine 3: Batman: Arkham Knight. Mods go into the game folder, packages taking the place of the game's own

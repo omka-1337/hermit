@@ -3,7 +3,8 @@
 
 /**
  * NexusService browses the mods Nexus Mods has for a game: searching them,
- * describing them and listing their files, which needs no account.
+ * describing them, listing their files and the mods they need, which takes no
+ * account.
  * @module
  */
 
@@ -13,7 +14,14 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as library$0 from "../library/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as nexus$0 from "../nexus/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as $models from "./models.js";
 
 /**
  * FilesURL is the page of a mod's file on Nexus Mods whose "Mod Manager
@@ -21,6 +29,24 @@ import * as nexus$0 from "../nexus/models.js";
  */
 export function FilesURL(gameID: string, modID: number, fileID: number): $CancellablePromise<string> {
     return $Call.ByID(898765784, gameID, modID, fileID);
+}
+
+/**
+ * IgnoreRequirements has Hermit no longer warn that a mod lacks the mods
+ * given, on Nexus Mods; with none it warns of all of them again.
+ */
+export function IgnoreRequirements(gameID: string, profileID: string, modID: string, requirements: number[] | null): $CancellablePromise<library$0.Profile> {
+    return $Call.ByID(1245820210, gameID, profileID, modID, requirements);
+}
+
+/**
+ * MissingRequirements lists what each enabled mod of a profile needs that
+ * the profile lacks, by the mod's id, leaving out what the user chose to
+ * ignore. Without a connection it goes by the mods' files and what Nexus
+ * Mods said before.
+ */
+export function MissingRequirements(gameID: string, profileID: string): $CancellablePromise<{ [_ in string]?: $models.MissingRequirement[] | null } | null> {
+    return $Call.ByID(2976311736, gameID, profileID);
 }
 
 /**

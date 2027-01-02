@@ -47,6 +47,7 @@ export type {
     LaunchInfo,
     LoaderStatus,
     LogFile,
+    MissingRequirement,
     NXMHandler,
     NexusAccount,
     PreparedMod,

@@ -29,7 +29,7 @@ export type { LoadOrderEntry, MO2Instance } from "../bindings/hermit/internal/cr
 export type { PreviewEntry } from "../bindings/hermit/internal/deploy";
 export type { ModFile, ModPage, ModSummary } from "../bindings/hermit/internal/nexus";
 export type { BrowserState } from "../bindings/hermit/internal/platform";
-export type { Download, NexusAccount, NXMHandler, PreparedMod, ProfileOptions, Tool } from "../bindings/hermit/internal/app";
+export type { Download, MissingRequirement, NexusAccount, NXMHandler, PreparedMod, ProfileOptions, Tool } from "../bindings/hermit/internal/app";
 // UnpackProgress travels only in events, so it has no binding of its own.
 export type UnpackProgress = { file: string; done: number; total: number };
 export type { View as FomodView } from "../bindings/hermit/internal/fomod";

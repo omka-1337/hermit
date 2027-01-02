@@ -4,16 +4,21 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 
 	"hermit/internal/library"
 	"hermit/internal/nexus"
 )
 
 // NexusService browses the mods Nexus Mods has for a game: searching them,
-// describing them and listing their files, which needs no account.
+// describing them, listing their files and the mods they need, which takes no
+// account.
 type NexusService struct {
 	lib    *library.Library
 	client *nexus.Client
+
+	// mu guards the file of what mods need.
+	mu sync.Mutex
 }
 
 func NewNexusService(lib *library.Library, agent string) *NexusService {

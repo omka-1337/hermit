@@ -196,6 +196,34 @@ export interface LogFile {
     "modified": string;
 }
 
+/**
+ * MissingRequirement is a mod that one of the profile needs and that is not
+ * there, or is off.
+ */
+export interface MissingRequirement {
+    /**
+     * ModID is its mod on Nexus Mods.
+     */
+    "modId": number;
+    "name": string;
+
+    /**
+     * Notes are what the author of the mod in need says about it.
+     */
+    "notes": string;
+
+    /**
+     * Certain is set when the mod's own files are made for it; otherwise
+     * there is only the author's list, which some fill generously.
+     */
+    "certain": boolean;
+
+    /**
+     * Disabled is the mod of the profile that is the one needed but is off.
+     */
+    "disabled": string;
+}
+
 export interface NXMHandler {
     "hermit": boolean;
     "entry": string;

@@ -109,7 +109,7 @@ That makes the table below a statement about glibc versions rather than about di
 Wayland and X11 both work; the window draws its own frame instead of the desktop's.
 
 There are no Windows or macOS builds yet. The parts that are missing are not the interface but the platform ones:
-mods reach the game through symlinks, Proton prefixes and Steam launch options are handled the Linux way, and the
+mods reach the game through symlinks and hard links, Proton prefixes and Steam launch options are handled the Linux way, and the
 launch wrapper runs the game through the shell.
 
 ### Games

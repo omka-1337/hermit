@@ -34,6 +34,9 @@
   package had installed and added none.
 - Hermit's windows have its icon in the taskbar on Wayland: they name themselves as its desktop entry is named.
 - Cyberpunk 2077 is left with its own scripts after a session: redscript compiles those of mods into the game's file.
+- The files of all the mods are in the game's folder for every program a mod brings, in games that do not use BepInEx:
+  they are hard links rather than symlinks where the profile is on the game's disk. A Linux program of one mod, as the
+  voice of Capri for Cyberpunk 2077, did not see what other mods add to its folder.
 - Signing in to Nexus Mods in Hermit's window gets past Cloudflare's check, which failed every time.
 - The AppImage shows pictures from the web, and opens Nexus Mods' pages in its window, on distributions other than
   Ubuntu and its kin: it carries the module WebKit needs for https:// addresses.

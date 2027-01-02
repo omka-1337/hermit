@@ -383,7 +383,11 @@ func (s *ModListService) PreviewGame(gameID, profileID string) (PreviewSummary, 
 	if err != nil {
 		return PreviewSummary{}, err
 	}
-	p, err := deploy.NewPreview(root, profileDir, mods, modding.Target)
+	dataDir, err := s.lib.GameDataDir(gameID)
+	if err != nil {
+		return PreviewSummary{}, err
+	}
+	p, err := deploy.NewPreview(root, profileDir, mods, modding.Target, launch.DeployedLinks(dataDir))
 	if err != nil {
 		return PreviewSummary{}, err
 	}

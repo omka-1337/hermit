@@ -29,8 +29,12 @@ type State struct {
 	// Root is the folder the mods went into: the game's, or another, such
 	// as The Sims 4's Mods folder.
 	Root string `json:"root,omitempty"`
-	// Links are the symlinks made, relative to the game folder.
+	// Links are the links made to the files of mods, relative to the game
+	// folder.
 	Links []string `json:"links"`
+	// Inodes tell the hard links among Links, each by its place there, from
+	// files of the game's: 0 for a symlink.
+	Inodes []uint64 `json:"inodes,omitempty"`
 	// Existing are the lower-case paths, relative to the Target's Data, of
 	// what it held before the session, folders with a trailing slash.
 	// Anything else found there afterwards was written during the session.
@@ -59,7 +63,17 @@ type source struct {
 // profile's overwrite folder. Where two mods have the same file, the later
 // one wins; where the game has a file of its own, the game's stays unless
 // the target lets mods replace it.
-func Deploy(gamePath, profileDir string, mods []string, t Target) (State, error) {
+//
+// The links are hard ones where the disk allows, so that the files of all
+// the mods are in the game's folder for every program: one that follows a
+// symlink to the file itself, as Linux programs mods bring do, would find
+// itself in the folder of one mod, without the files others add to it.
+//
+// begin, if not nil, is given what is about to change before anything does,
+// to be kept: a hard link cannot be told from a file of the game's without
+// it, should Deploy not finish. Undeploy takes it as well as what Deploy
+// returns.
+func Deploy(gamePath, profileDir string, mods []string, t Target, begin func(State) error) (State, error) {
 	dataDir, err := DataDir(gamePath, t)
 	if err != nil {
 		return State{}, err
@@ -83,79 +97,130 @@ func Deploy(gamePath, profileDir string, mods []string, t Target) (State, error)
 	// Merged files of a session before, the game's put back since.
 	os.RemoveAll(filepath.Join(profileDir, MergedDir))
 
+	// First what is to be done, and only then the doing of it.
 	s := State{ProfileDir: profileDir, Root: gamePath}
 	if s.Existing, err = snapshot(dataDir); err != nil {
 		return State{}, err
 	}
+	fail := func(err error) (State, error) {
+		return State{}, errors.Join(err, discard(Undeploy(gamePath, t, s)))
+	}
+	var files []string // what each of s.Links is a link to
 	trees := map[bool]*tree{false: newTree(dataDir), true: newTree(gamePath)}
-	keys := slices.Sorted(maps.Keys(winners))
-	for _, key := range keys {
+	for _, key := range slices.Sorted(maps.Keys(winners)) {
 		src := winners[key]
 		target, exists, err := trees[src.root].place(src.rel)
 		if err != nil {
-			Undeploy(gamePath, t, s)
-			return State{}, err
+			return fail(err)
 		}
 		rel, _ := filepath.Rel(gamePath, target)
 		// A text file the game has, or that more than one mod has, is
 		// merged; the game's own is read before it is set aside.
 		ownFile := exists && !isLinkInto(target, profileDir)
-		merge := t.merges(src.rel) && t.Replace && (ownFile || len(every[key]) > 1)
-		var game []byte
-		if merge && ownFile {
-			if game, err = os.ReadFile(target); err != nil {
-				Undeploy(gamePath, t, s)
-				return State{}, err
-			}
+		if ownFile && !t.Replace {
+			s.Hidden = append(s.Hidden, filepath.ToSlash(rel))
+			continue
 		}
-		if exists {
-			switch {
-			case isLinkInto(target, profileDir):
-				// Left by a session that did not finish.
-				err = os.Remove(target)
-			case !t.Replace:
-				s.Hidden = append(s.Hidden, filepath.ToSlash(rel))
-				continue
-			default:
-				if _, err := os.Lstat(target + OriginalSuffix); err == nil {
-					Undeploy(gamePath, t, s)
-					return State{}, fmt.Errorf("%s is there already; put it back in place of %s if it is the game's own file", target+OriginalSuffix, rel)
-				}
-				if err = os.Rename(target, target+OriginalSuffix); err == nil {
-					s.Replaced = append(s.Replaced, rel)
-				}
+		if ownFile {
+			if _, err := os.Lstat(target + OriginalSuffix); err == nil {
+				return fail(fmt.Errorf("%s is there already; put it back in place of %s if it is the game's own file", target+OriginalSuffix, rel))
 			}
-			if err != nil {
-				Undeploy(gamePath, t, s)
-				return State{}, err
-			}
+			s.Replaced = append(s.Replaced, rel)
 		}
 		file := src.file
-		if merge {
+		if t.merges(src.rel) && t.Replace && (ownFile || len(every[key]) > 1) {
+			var game []byte
+			if ownFile {
+				if game, err = os.ReadFile(target); err != nil {
+					return fail(err)
+				}
+			}
 			if file, err = writeMerged(profileDir, rel, game, every[key]); err != nil {
-				Undeploy(gamePath, t, s)
-				return State{}, err
+				return fail(err)
 			}
 		}
-		if err := os.Symlink(file, target); err != nil {
-			Undeploy(gamePath, t, s)
-			return State{}, err
-		}
+		files = append(files, file)
 		s.Links = append(s.Links, rel)
+		s.Inodes = append(s.Inodes, linkableInode(file, filepath.Dir(target)))
 	}
 	for _, rel := range t.Copied {
 		target := foldJoin(gamePath, rel)
-		if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() {
-			continue // not there, or a mod's
-		}
 		rel, _ := filepath.Rel(gamePath, target)
-		if err := setCopy(target); err != nil {
-			Undeploy(gamePath, t, s)
-			return State{}, fmt.Errorf("copying %s for the session: %w", rel, err)
+		if info, err := os.Lstat(target); err != nil || !info.Mode().IsRegular() || slices.Contains(s.Links, rel) {
+			continue // not there, or a mod's
 		}
 		s.Copied = append(s.Copied, rel)
 	}
+	if begin != nil {
+		if err := begin(s); err != nil {
+			return fail(err)
+		}
+	}
+
+	for _, rel := range s.Replaced {
+		target := filepath.Join(gamePath, rel)
+		if err := os.Rename(target, target+OriginalSuffix); err != nil {
+			return fail(err)
+		}
+	}
+	for i, rel := range s.Links {
+		target := filepath.Join(gamePath, rel)
+		if isLinkInto(target, profileDir) {
+			// Left by a session that did not finish.
+			if err := os.Remove(target); err != nil {
+				return fail(err)
+			}
+		}
+		if err := link(files[i], target, s.Inodes[i]); err != nil {
+			return fail(err)
+		}
+	}
+	for _, rel := range s.Copied {
+		if err := setCopy(filepath.Join(gamePath, rel)); err != nil {
+			return fail(fmt.Errorf("copying %s for the session: %w", rel, err))
+		}
+	}
 	return s, nil
+}
+
+func discard(_ []string, err error) error { return err }
+
+// link puts a mod's file at target: as a hard link, which is the file itself
+// for whoever opens it, or as a symlink when inode is 0 or the file system
+// does not take a hard link after all.
+func link(file, target string, inode uint64) error {
+	if inode != 0 {
+		if err := os.Link(file, target); err == nil {
+			if inodeOf(target) == inode {
+				return nil
+			}
+			// It could not be told from the game's files afterwards.
+			if err := os.Remove(target); err != nil {
+				return err
+			}
+		}
+	}
+	return os.Symlink(file, target)
+}
+
+// linkableInode is the inode a hard link to file in dir would have, 0 when
+// there can be none: with dir on another disk than file, or not made yet, or
+// file a link itself.
+func linkableInode(file, dir string) uint64 {
+	var f, d syscall.Stat_t
+	if syscall.Lstat(file, &f) != nil || syscall.Stat(dir, &d) != nil || f.Dev != d.Dev || f.Mode&syscall.S_IFMT != syscall.S_IFREG {
+		return 0
+	}
+	return f.Ino
+}
+
+// inodeOf is the inode of the regular file at p, 0 when there is none.
+func inodeOf(p string) uint64 {
+	var st syscall.Stat_t
+	if syscall.Lstat(p, &st) != nil || st.Mode&syscall.S_IFMT != syscall.S_IFREG {
+		return 0
+	}
+	return st.Ino
 }
 
 // setCopy sets the game's file at target aside and puts a copy in its place,
@@ -190,9 +255,10 @@ func Undeploy(gamePath string, t Target, s State) ([]string, error) {
 	profileDir := s.ProfileDir
 	overwrite := filepath.Join(profileDir, OverwriteDir)
 	var errs []error
-	for _, rel := range s.Links {
+	for i, rel := range s.Links {
 		target := filepath.Join(gamePath, rel)
-		if !isLinkInto(target, profileDir) {
+		hard := i < len(s.Inodes) && s.Inodes[i] != 0 && inodeOf(target) == s.Inodes[i]
+		if !hard && !isLinkInto(target, profileDir) {
 			continue // replaced during the session; captured below
 		}
 		if err := os.Remove(target); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -206,6 +272,9 @@ func Undeploy(gamePath string, t Target, s State) ([]string, error) {
 	}
 	for _, rel := range s.Replaced {
 		target := filepath.Join(gamePath, rel)
+		if _, err := os.Lstat(target + OriginalSuffix); errors.Is(err, fs.ErrNotExist) {
+			continue // Deploy did not get to it, or it is back already
+		}
 		if _, err := os.Lstat(target); err == nil {
 			// The game wrote a file of its own in place of the mod's link:
 			// it is the mod's file changed, and the profile keeps it.

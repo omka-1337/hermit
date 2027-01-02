@@ -20,7 +20,7 @@ func TestPreview(t *testing.T) {
 		"overwrite/SKSE/written.log":    "",
 		"mods/off/textures/ignored.dds": "",
 	})
-	p, err := NewPreview(game, profile, []string{"low", "high"}, Target{Data: "Data"})
+	p, err := NewPreview(game, profile, []string{"low", "high"}, Target{Data: "Data"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestPreview(t *testing.T) {
 	}
 
 	// Where mods take the place of the game's files.
-	p, _ = NewPreview(game, profile, []string{"low"}, Target{Data: "Data", Replace: true})
+	p, _ = NewPreview(game, profile, []string{"low"}, Target{Data: "Data", Replace: true}, nil)
 	scripts, _ = p.Folder("Data/Scripts")
 	if e := find(scripts, "actor.pex"); e.Source != "low" || !slices.Equal(e.Others, []string{""}) {
 		t.Errorf("actor.pex, replaced: %+v", e)

@@ -66,7 +66,7 @@ func TestModsGoIntoMods(t *testing.T) {
 	docs := filepath.Join(tmp, "The Sims 4")
 	os.MkdirAll(filepath.Join(docs, "Mods"), 0o755)
 	os.WriteFile(filepath.Join(docs, "Mods", "Own.package"), []byte("own"), 0o644)
-	s, err := deploy.Deploy(docs, profile, []string{"harley", "hair"}, Target)
+	s, err := deploy.Deploy(docs, profile, []string{"harley", "hair"}, Target, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

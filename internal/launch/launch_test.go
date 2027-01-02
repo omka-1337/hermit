@@ -358,7 +358,7 @@ func TestRunCreationEngineGame(t *testing.T) {
 	// The "game" records what it sees: which file it was started as, the
 	// mods in Data and the plugin list.
 	report := filepath.Join(tmp, "report")
-	script := `basename "$1" >> ` + report + `; test -L Data/SkyUI_SE.esp && echo linked >> ` + report +
+	script := `basename "$1" >> ` + report + `; test -f Data/SkyUI_SE.esp && ! test -L Data/SkyUI_SE.esp && echo linked >> ` + report +
 		`; test -e Data/Off.esp && echo disabled mod deployed >> ` + report +
 		`; grep -c SkyUI_SE '` + plugins + `' >> ` + report +
 		`; mkdir -p Data/SKSE && echo log > Data/SKSE/written.log`
@@ -421,7 +421,7 @@ func TestRunREDengineGame(t *testing.T) {
 	t.Setenv("WINEDLLOVERRIDES", "")
 
 	report := filepath.Join(tmp, "report")
-	script := `test -L archive/pc/mod/outfit.archive && echo linked >> ` + report + `; echo "$WINEDLLOVERRIDES" >> ` + report +
+	script := `test -f archive/pc/mod/outfit.archive && ! test -L archive/pc/mod/outfit.archive && echo linked >> ` + report + `; echo "$WINEDLLOVERRIDES" >> ` + report +
 		`; echo log > bin/x64/plugins/cyber_engine_tweaks.log`
 	w := &Wrapper{Lib: lib, Installer: modinstall.NewInstaller(lib, nil, nil)}
 	t.Chdir(gamePath)

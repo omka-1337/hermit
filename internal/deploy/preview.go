@@ -56,8 +56,9 @@ type PreviewEntry struct {
 // Deploy does it: a later mod's file wins over an earlier one's, and the
 // game's own file over both unless the target lets mods replace it. Names
 // match in any letter case, spelled as the game, or else the first mod,
-// spells them.
-func NewPreview(gamePath, profileDir string, mods []string, t Target) (*Preview, error) {
+// spells them. linked are the files of mods a session has in the game folder
+// meanwhile, by their slash-separated paths in lower case.
+func NewPreview(gamePath, profileDir string, mods []string, t Target, linked map[string]bool) (*Preview, error) {
 	p := &Preview{root: &previewNode{dir: true, children: map[string]*previewNode{}}}
 	place := func(rel string) *previewNode {
 		n := p.root
@@ -77,8 +78,8 @@ func NewPreview(gamePath, profileDir string, mods []string, t Target) (*Preview,
 		return n
 	}
 
-	// The game's own files; links into a profile are a session's, and files
-	// set aside are put back after it.
+	// The game's own files; a session's are not, and files set aside are put
+	// back after it.
 	err := filepath.WalkDir(gamePath, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -87,7 +88,11 @@ func NewPreview(gamePath, profileDir string, mods []string, t Target) (*Preview,
 		if rel == "." || d.IsDir() || d.Type()&fs.ModeSymlink != 0 {
 			return nil
 		}
-		rel = strings.TrimSuffix(filepath.ToSlash(rel), OriginalSuffix)
+		rel = filepath.ToSlash(rel)
+		if linked[strings.ToLower(rel)] {
+			return nil
+		}
+		rel = strings.TrimSuffix(rel, OriginalSuffix)
 		place(rel).source = ""
 		return nil
 	})

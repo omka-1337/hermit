@@ -104,7 +104,7 @@ func TestDeployMergesConfiguration(t *testing.T) {
 		"mods/b/BmGame/Config/BmGame.ini": "[BmGame.RGameInfo]\r\n.ShowcaseItems=(Item=\"B\")\r\n",
 	})
 	target := Target{Replace: true, Merge: []string{".ini"}}
-	s, err := Deploy(game, profile, []string{"a", "b"}, target)
+	s, err := Deploy(game, profile, []string{"a", "b"}, target, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

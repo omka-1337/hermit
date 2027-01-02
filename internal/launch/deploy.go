@@ -48,6 +48,7 @@ func deployMods(game library.Game, profile library.Profile, profileDir, dataDir 
 	}
 	var state creation.State
 	var err error
+	begin := func(s deploy.State) error { return writeDeployState(dataDir, creation.State{State: s}) }
 	cg, isCreation := creation.Find(game.Executable)
 	isCreation = isCreation && game.Engine == library.EngineCreation
 	if isCreation {
@@ -63,11 +64,11 @@ func deployMods(game library.Game, profile library.Profile, profileDir, dataDir 
 				prefix.Saves = creation.GameSavesDir(creation.MyGamesDir(compatData, cg))
 			}
 		}
-		state, err = creation.Deploy(game.Path, profileDir, mods, prefix)
+		state, err = creation.Deploy(game.Path, profileDir, mods, prefix, begin)
 	} else {
 		var root string
 		if root, err = modsRoot(game, env); err == nil {
-			state.State, err = deploy.Deploy(root, profileDir, mods, modding.Target)
+			state.State, err = deploy.Deploy(root, profileDir, mods, modding.Target, begin)
 		}
 		if err == nil && profile.ProfileSaves {
 			var saves string
@@ -81,7 +82,8 @@ func deployMods(game library.Game, profile library.Profile, profileDir, dataDir 
 		}
 	}
 	if err != nil {
-		return nil, nil, err
+		// Nothing is left to undo, unless undoing it failed too.
+		return nil, nil, errors.Join(err, undeployMods(game, dataDir))
 	}
 	if err := writeDeployState(dataDir, state); err != nil {
 		undeployState(game, modding, state)
@@ -235,7 +237,32 @@ func writeDeployState(dataDir string, s creation.State) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dataDir, deployFile), data, 0o644)
+	// Never half written: without it the mods could not be taken out.
+	file := filepath.Join(dataDir, deployFile)
+	if err := os.WriteFile(file+".new", data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(file+".new", file)
+}
+
+// DeployedLinks are the files of mods a game's session under way, or one that
+// did not finish, has in the folder the mods go into, relative to it, by
+// their slash-separated paths in lower case. dataDir is the game's folder of
+// the library.
+func DeployedLinks(dataDir string) map[string]bool {
+	links := map[string]bool{}
+	data, err := os.ReadFile(filepath.Join(dataDir, deployFile))
+	if err != nil {
+		return links
+	}
+	var state deploy.State
+	if json.Unmarshal(data, &state) != nil {
+		return links
+	}
+	for _, rel := range state.Links {
+		links[strings.ToLower(filepath.ToSlash(rel))] = true
+	}
+	return links
 }
 
 // compatDataDir finds the Proton prefix the game runs in: Steam says where

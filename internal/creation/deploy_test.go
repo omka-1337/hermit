@@ -65,7 +65,7 @@ func setup(t *testing.T) (game, profile string) {
 
 func TestDeployOrderCaseAndGameFiles(t *testing.T) {
 	game, profile := setup(t)
-	s, err := Deploy(game, profile, []string{"low", "high", "skse"}, Prefix{})
+	s, err := Deploy(game, profile, []string{"low", "high", "skse"}, Prefix{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestDeployOrderCaseAndGameFiles(t *testing.T) {
 
 func TestUndeployCapturesFilesWrittenDuringSession(t *testing.T) {
 	game, profile := setup(t)
-	s, err := Deploy(game, profile, []string{"low"}, Prefix{})
+	s, err := Deploy(game, profile, []string{"low"}, Prefix{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,15 +142,20 @@ func TestUndeployCapturesFilesWrittenDuringSession(t *testing.T) {
 
 func TestDeployReplacesLinksLeftByUnfinishedSession(t *testing.T) {
 	game, profile := setup(t)
-	if _, err := Deploy(game, profile, []string{"low"}, Prefix{}); err != nil {
+	var kept deploy.State
+	keep := func(s deploy.State) error { kept = s; return nil }
+	if _, err := Deploy(game, profile, []string{"low"}, Prefix{}, keep); err != nil {
 		t.Fatal(err)
 	}
-	// The session never ended; the next one starts over the old links.
-	s, err := Deploy(game, profile, []string{"low", "high"}, Prefix{})
+	// The session never ended; the next one starts by undoing it.
+	if _, err := Undeploy(game, State{State: kept}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := Deploy(game, profile, []string{"low", "high"}, Prefix{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, filepath.Join(game, "Data", "Textures", "sky.dds")); got != "high" {
+	if got := read(t, filepath.Join(game, "Data", "Textures", "SKY.dds")); got != "high" {
 		t.Errorf("sky.dds = %q, want high", got)
 	}
 	if len(s.Hidden) != 1 {
@@ -164,7 +169,7 @@ func TestDeploySwapsPlugins(t *testing.T) {
 	prefixList := filepath.Join(t.TempDir(), "Plugins.txt")
 	write(t, filepath.Dir(prefixList), map[string]string{"Plugins.txt": "*Theirs.esp\r\n"})
 
-	s, err := Deploy(game, profile, []string{"low", "high"}, Prefix{Plugins: prefixList})
+	s, err := Deploy(game, profile, []string{"low", "high"}, Prefix{Plugins: prefixList}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +239,7 @@ func TestDeploySwapsINIs(t *testing.T) {
 	myGames := t.TempDir()
 	write(t, myGames, map[string]string{"skyrim.ini": "the game's"})
 
-	s, err := Deploy(game, profile, nil, Prefix{MyGames: myGames})
+	s, err := Deploy(game, profile, nil, Prefix{MyGames: myGames}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +271,7 @@ func TestDeploySwapsSaves(t *testing.T) {
 	game, profile := setup(t)
 	saves := filepath.Join(t.TempDir(), "My Games", "Skyrim Special Edition", "Saves")
 	write(t, filepath.Dir(saves), map[string]string{"Saves/global.ess": "the game's own save"})
-	s, err := Deploy(game, profile, nil, Prefix{Saves: saves})
+	s, err := Deploy(game, profile, nil, Prefix{Saves: saves}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

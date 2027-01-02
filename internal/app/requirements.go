@@ -12,6 +12,7 @@ import (
 
 	"hermit/internal/creation"
 	"hermit/internal/deploy"
+	"hermit/internal/launch"
 	"hermit/internal/library"
 	"hermit/internal/nexus"
 	"hermit/internal/redengine"
@@ -72,7 +73,11 @@ func (s *NexusService) MissingRequirements(ctx context.Context, gameID, profileI
 		return nil, err
 	}
 
-	have := installed{game: game, profileDir: profileDir, mods: profile.Mods, pages: pages}
+	dataDir, err := s.lib.GameDataDir(gameID)
+	if err != nil {
+		return nil, err
+	}
+	have := installed{game: game, profileDir: profileDir, mods: profile.Mods, pages: pages, linked: launch.DeployedLinks(dataDir)}
 	if game.Engine == library.EngineRED {
 		have.frameworks = redengine.Frameworks
 		have.readFiles()
@@ -130,6 +135,8 @@ type installed struct {
 	mods       []library.Mod
 	// pages are the mods' own on Nexus Mods, of those that came from there.
 	pages map[string]int
+	// linked are the files of mods a session has in the game's folder.
+	linked map[string]bool
 	// frameworks are the game's, known by their files however they were
 	// installed, and files those of the enabled mods, slash-separated from
 	// the game folder in lower case; only for a game with frameworks.
@@ -165,12 +172,12 @@ func (in *installed) has(id int, name string) bool {
 					return true
 				}
 			}
-			return inFolder(in.game.Path, f.File)
+			return in.inGame(f.File)
 		}
 	}
 	// The script extenders are installed by hand as often as not.
 	if in.game.Engine == library.EngineCreation && strings.Contains(strings.ToLower(name), "script extender") {
-		if cg, ok := creation.Find(in.game.Executable); ok && cg.Loader != "" && inFolder(in.game.Path, strings.ToLower(cg.Loader)) {
+		if cg, ok := creation.Find(in.game.Executable); ok && cg.Loader != "" && in.inGame(strings.ToLower(cg.Loader)) {
 			return true
 		}
 	}
@@ -210,10 +217,14 @@ var notPlain = regexp.MustCompile(`[^\p{L}\p{N}]+`)
 // differently.
 func plainName(name string) string { return notPlain.ReplaceAllString(strings.ToLower(name), "") }
 
-// inFolder reports whether dir has the file, slash-separated, in any letter
-// case. A link is not one installed there: while the game runs, those of the
-// session's mods are in its folder.
-func inFolder(dir, file string) bool {
+// inGame reports whether the game's folder has the file, slash-separated and
+// in lower case, of its own or put there by hand: while the game runs, those
+// of the session's mods are there too.
+func (in *installed) inGame(file string) bool {
+	if in.linked[file] {
+		return false
+	}
+	dir := in.game.Path
 	for _, part := range strings.Split(file, "/") {
 		name, err := deploy.FindFold(dir, part)
 		if err != nil || name == "" {

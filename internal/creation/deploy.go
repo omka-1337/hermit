@@ -33,9 +33,9 @@ type State struct {
 // deploy.Deploy does. The profile's plugin list is brought up to date with
 // the plugins deployed and given to the game, its INI files, if it has
 // them, take the place of the game's, and its saves folder the game's, in
-// the places prefix names.
-func Deploy(gamePath, profileDir string, mods []string, prefix Prefix) (State, error) {
-	ds, err := deploy.Deploy(gamePath, profileDir, mods, Target)
+// the places prefix names. begin is deploy.Deploy's.
+func Deploy(gamePath, profileDir string, mods []string, prefix Prefix, begin func(deploy.State) error) (State, error) {
+	ds, err := deploy.Deploy(gamePath, profileDir, mods, Target, begin)
 	if err != nil {
 		return State{}, err
 	}

@@ -44,7 +44,7 @@ func TestDeployReplacesGameFiles(t *testing.T) {
 		"mods/loader/Binaries/Win64/dinput8.dll":           "loader",
 	})
 	target := Target{Replace: true}
-	s, err := Deploy(game, profile, []string{"skin", "loader"}, target)
+	s, err := Deploy(game, profile, []string{"skin", "loader"}, target, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestDeployKeepsGameFilesAndRoot(t *testing.T) {
 		"mods/a/engine/config/base.ini": "mod's",
 		"mods/a/root/notes.txt":         "a folder of the mod",
 	})
-	s, err := Deploy(game, profile, []string{"a"}, Target{})
+	s, err := Deploy(game, profile, []string{"a"}, Target{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestDeployCopied(t *testing.T) {
 	os.MkdirAll(filepath.Dir(scripts), 0o755)
 	os.WriteFile(scripts, []byte("game's"), 0o644)
 	target := Target{Replace: true, Copied: []string{"r6/cache/final.redscripts", "r6/cache/missing"}}
-	s, err := Deploy(game, profile, nil, target)
+	s, err := Deploy(game, profile, nil, target, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -215,5 +215,131 @@ func TestDeployCopied(t *testing.T) {
 	}
 	if _, err := os.Lstat(scripts + OriginalSuffix); err == nil {
 		t.Error("the file set aside is still there")
+	}
+}
+
+// A program that looks where its own file is finds the files of every mod
+// there, as Linux scripts mods bring do.
+func TestDeployedFilesAreInTheGame(t *testing.T) {
+	game, profile := t.TempDir(), t.TempDir()
+	write(t, profile, map[string]string{
+		"mods/capri/voice/linux/voice.py":    "script",
+		"mods/capri/voice/voices/en.voice":   "English",
+		"mods/capri/voice/config.json":       "{}",
+		"mods/russian/voice/voices/ru.voice": "Russian",
+		"mods/russian/voice/voices/en.voice": "better English",
+	})
+	s, err := Deploy(game, profile, []string{"capri", "russian"}, Target{Replace: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := filepath.EvalSymlinks(filepath.Join(game, "voice/linux/voice.py"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	voices := filepath.Join(filepath.Dir(filepath.Dir(script)), "voices")
+	if got := read(t, filepath.Join(voices, "ru.voice")); got != "Russian" {
+		t.Errorf("ru.voice = %q", got)
+	}
+	if got := read(t, filepath.Join(voices, "en.voice")); got != "better English" {
+		t.Errorf("en.voice = %q", got)
+	}
+
+	// Written in place it is the mod's file that changes; written anew, the
+	// profile keeps it in overwrite.
+	write(t, game, map[string]string{"voice/config.json": "changed"})
+	anew := filepath.Join(game, "voice/voices/en.voice")
+	write(t, game, map[string]string{"voice/voices/new": "rewritten"})
+	if err := os.Rename(filepath.Join(game, "voice/voices/new"), anew); err != nil {
+		t.Fatal(err)
+	}
+	// A mod removed meanwhile leaves the game with the rest.
+	if err := os.RemoveAll(filepath.Join(profile, "mods/russian")); err != nil {
+		t.Fatal(err)
+	}
+	captured, err := Undeploy(game, Target{Replace: true}, s)
+	if err != nil || !slices.Equal(captured, []string{"voice/voices/en.voice"}) {
+		t.Errorf("captured %v, %v", captured, err)
+	}
+	if got := read(t, filepath.Join(profile, "mods/capri/voice/config.json")); got != "changed" {
+		t.Errorf("config.json = %q", got)
+	}
+	if left, _ := os.ReadDir(game); len(left) != 0 {
+		t.Errorf("left in the game: %v", left)
+	}
+}
+
+// However far a deployment got before Hermit was gone, what was kept before
+// it began puts the game back.
+func TestUndeployUnfinishedDeploy(t *testing.T) {
+	target := Target{Replace: true, Copied: []string{"scripts.bin"}}
+	own := map[string]string{"data/a.upk": "game's a", "data/b.upk": "game's b", "scripts.bin": "scripts"}
+	for done := 0; done <= 3; done++ {
+		game, profile := t.TempDir(), t.TempDir()
+		write(t, game, own)
+		write(t, profile, map[string]string{"mods/m/data/a.upk": "mod's a", "mods/m/data/b.upk": "mod's b", "mods/m/new/c.upk": "c"})
+		var kept State
+		_, err := Deploy(game, profile, []string{"m"}, target, func(s State) error {
+			kept = s
+			return os.ErrPermission // nothing is done yet
+		})
+		if err == nil {
+			t.Fatal("deployed without its state kept")
+		}
+		os.Mkdir(filepath.Join(game, "new"), 0o755)
+		a, b := filepath.Join(game, "data/a.upk"), filepath.Join(game, "data/b.upk")
+		if done >= 1 {
+			os.Rename(a, a+OriginalSuffix)
+		}
+		if done >= 2 {
+			os.Rename(b, b+OriginalSuffix)
+			os.Link(filepath.Join(profile, "mods/m/data/a.upk"), a)
+		}
+		if done >= 3 {
+			os.Link(filepath.Join(profile, "mods/m/new/c.upk"), filepath.Join(game, "new/c.upk"))
+			os.Rename(filepath.Join(game, "scripts.bin"), filepath.Join(game, "scripts.bin"+OriginalSuffix))
+		}
+		// Twice, as when the first could not finish.
+		for range 2 {
+			if captured, err := Undeploy(game, target, kept); err != nil || len(captured) != 0 {
+				t.Errorf("%d: captured %v, %v", done, captured, err)
+			}
+		}
+		left, err := snapshot(game)
+		if err != nil || !slices.Equal(left, []string{"data/", "data/a.upk", "data/b.upk", "scripts.bin"}) {
+			t.Errorf("%d: the game has %v, %v", done, left, err)
+		}
+		for rel, content := range own {
+			if got := read(t, filepath.Join(game, rel)); got != content {
+				t.Errorf("%d: %s = %q", done, rel, got)
+			}
+		}
+	}
+}
+
+// On a disk of its own the game gets symlinks.
+func TestDeployAcrossDisks(t *testing.T) {
+	profile, err := os.MkdirTemp("/dev/shm", "hermit-test-")
+	if err != nil {
+		t.Skip("no second file system to test with")
+	}
+	defer os.RemoveAll(profile)
+	game := t.TempDir()
+	write(t, profile, map[string]string{"mods/m/a/b.txt": "mod's"})
+	if linkableInode(filepath.Join(profile, "mods/m/a/b.txt"), game) != 0 {
+		t.Skip("the temporary folder is on the same file system")
+	}
+	s, err := Deploy(game, profile, []string{"m"}, Target{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := read(t, filepath.Join(game, "a/b.txt")); got != "mod's" {
+		t.Errorf("b.txt = %q", got)
+	}
+	if captured, err := Undeploy(game, Target{}, s); err != nil || len(captured) != 0 {
+		t.Errorf("captured %v, %v", captured, err)
+	}
+	if left, _ := os.ReadDir(game); len(left) != 0 {
+		t.Errorf("left in the game: %v", left)
 	}
 }

@@ -67,9 +67,12 @@ func TestMissingRequirements(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(gamePath, "red4ext/plugins/audioware"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(filepath.Join(dir, "mods/cet/bin/x64/plugins/cyber_engine_tweaks.asi"), filepath.Join(gamePath, "red4ext/plugins/audioware/audioware.dll")); err != nil {
+	if err := os.Link(filepath.Join(dir, "mods/cet/bin/x64/plugins/cyber_engine_tweaks.asi"), filepath.Join(gamePath, "red4ext/plugins/audioware/Audioware.dll")); err != nil {
 		t.Fatal(err)
 	}
+	writeFiles(t, filepath.Join(tmp, "lib", "games", game.ID), map[string]string{
+		"deploy.json": `{"links":["red4ext/plugins/audioware/Audioware.dll"]}`,
+	})
 	page := func(id string) library.ModSource {
 		return library.ModSource{Type: library.SourceNexus, URL: "https://www.nexusmods.com/cyberpunk2077/mods/" + id}
 	}

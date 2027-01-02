@@ -2,17 +2,13 @@ package app
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io/fs"
-	"log"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"hermit/internal/creation"
 	"hermit/internal/deploy"
@@ -40,18 +36,6 @@ type MissingRequirement struct {
 	Disabled string `json:"disabled"`
 }
 
-// requirementsFile keeps, in the game's folder of the library, what Nexus
-// Mods said the mods need, for as long as requirementsAge.
-const (
-	requirementsFile = "requirements.json"
-	requirementsAge  = 7 * 24 * time.Hour
-)
-
-type knownRequirements struct {
-	Checked      time.Time           `json:"checked"`
-	Requirements []nexus.Requirement `json:"requirements"`
-}
-
 // MissingRequirements lists what each enabled mod of a profile needs that
 // the profile lacks, by the mod's id, leaving out what the user chose to
 // ignore. Without a connection it goes by the mods' files and what Nexus
@@ -74,17 +58,16 @@ func (s *NexusService) MissingRequirements(ctx context.Context, gameID, profileI
 		return nil, err
 	}
 
-	pages := map[string]int{} // the mods' own on Nexus Mods
+	pages := nexusPages(profile.Mods, modding.Nexus)
 	var ask []int
 	for _, m := range profile.Mods {
-		if domain, id, ok := nexus.ParseModURL(m.Source.URL); ok && strings.EqualFold(domain, modding.Nexus) {
-			pages[m.ID] = id
-			if m.Enabled && !slices.Contains(ask, id) {
-				ask = append(ask, id)
-			}
+		if id, ok := pages[m.ID]; ok && m.Enabled && !slices.Contains(ask, id) {
+			ask = append(ask, id)
 		}
 	}
-	listed := s.requirements(ctx, gameID, modding.Nexus, ask)
+	listed := s.needs.of(ctx, s.lib, gameID, ask, func(ctx context.Context, mods []int) (map[int][]nexus.Requirement, error) {
+		return s.client.Requirements(ctx, modding.Nexus, mods)
+	})
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -138,52 +121,6 @@ func (s *NexusService) IgnoreRequirements(gameID, profileID, modID string, requi
 		p.Mods[i].IgnoredRequirements = slices.Compact(ignored)
 		return nil
 	})
-}
-
-// requirements returns what Nexus Mods lists the mods as needing, asking it
-// about those it has not been asked about lately.
-func (s *NexusService) requirements(ctx context.Context, gameID, domain string, mods []int) map[int][]nexus.Requirement {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	known := map[int]knownRequirements{}
-	dataDir, err := s.lib.GameDataDir(gameID)
-	if err != nil {
-		return nil
-	}
-	file := filepath.Join(dataDir, requirementsFile)
-	if data, err := os.ReadFile(file); err == nil {
-		if err := json.Unmarshal(data, &known); err != nil {
-			known = map[int]knownRequirements{}
-		}
-	}
-	var ask []int
-	for _, id := range mods {
-		if age := time.Since(known[id].Checked); age < 0 || age > requirementsAge {
-			ask = append(ask, id)
-		}
-	}
-	if len(ask) > 0 {
-		found, err := s.client.Requirements(ctx, domain, ask)
-		if err != nil && !errors.Is(err, context.Canceled) {
-			log.Printf("asking Nexus Mods what mods need: %v", err)
-		}
-		for id, r := range found {
-			known[id] = knownRequirements{Checked: time.Now(), Requirements: r}
-		}
-		if len(found) > 0 {
-			if data, err := json.Marshal(known); err == nil {
-				if err := os.WriteFile(file, data, 0o644); err != nil {
-					log.Printf("keeping what mods need: %v", err)
-				}
-			}
-		}
-	}
-	out := map[int][]nexus.Requirement{}
-	for _, id := range mods {
-		out[id] = known[id].Requirements
-	}
-	return out
 }
 
 // installed tells which of the mods others need a profile has.

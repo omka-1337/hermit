@@ -22,6 +22,8 @@ export default function RemoteImage({ src, className = "" }: { src: string; clas
         <img
           src={src}
           alt=""
+          // Dragging it would take the place of dragging the row it is in.
+          draggable={false}
           onLoad={() => setState("loaded")}
           onError={() => setState("failed")}
           className={`h-full w-full object-cover transition-opacity duration-300 ${state === "loaded" ? "opacity-100" : "opacity-0"}`}

@@ -37,10 +37,6 @@ func (c *Client) Requirements(ctx context.Context, game string, mods []int) (map
 	for len(mods) > 0 {
 		batch := mods[:min(len(mods), requirementsAtOnce)]
 		mods = mods[len(batch):]
-		ids := make([]any, len(batch))
-		for i, id := range batch {
-			ids[i] = map[string]any{"gameId": gameID, "modId": id}
-		}
 		var out struct {
 			LegacyMods struct {
 				Nodes []struct {
@@ -63,7 +59,7 @@ func (c *Client) Requirements(ctx context.Context, game string, mods []int) (map
 			legacyMods(ids: $ids, count: $count) { nodes { modId modRequirements {
 				nexusRequirements(count: 50) { nodes { modId gameId modName url notes } }
 			} } }
-		}`, map[string]any{"ids": ids, "count": len(batch)}, &out)
+		}`, map[string]any{"ids": compositeIDs(gameID, batch), "count": len(batch)}, &out)
 		if err != nil {
 			return found, err
 		}

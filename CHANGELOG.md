@@ -16,6 +16,8 @@
 - A warning over the list of mods when enabled ones need others the profile does not have on, with a way to get them
   from Nexus Mods: those their pages on Nexus Mods list, and, for Cyberpunk 2077, the frameworks their files are made
   for, as Audioware or Input Loader, wherever the mods came from. It can be ignored for a mod.
+- Mods from Nexus Mods show their pictures before their names in a profile's list of mods, and downloads show theirs on
+  the Downloads page, so that one is found faster in a long list.
 - The pictures of mods on Nexus Mods shimmer while they load, fade in once they are there, and show a broken picture
   if they do not come.
 

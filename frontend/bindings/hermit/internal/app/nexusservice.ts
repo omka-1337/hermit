@@ -3,8 +3,8 @@
 
 /**
  * NexusService browses the mods Nexus Mods has for a game: searching them,
- * describing them, listing their files and the mods they need, which takes no
- * account.
+ * describing them, listing their files and the mods they need, and showing
+ * their pictures, which takes no account.
  * @module
  */
 
@@ -64,4 +64,12 @@ export function Page(gameID: string, modID: number): $CancellablePromise<nexus$0
  */
 export function Search(gameID: string, opts: nexus$0.SearchOptions): $CancellablePromise<nexus$0.SearchResult> {
     return $Call.ByID(1507133916, gameID, opts);
+}
+
+/**
+ * Thumbnails are the addresses of the small pictures of a profile's mods, by
+ * the mods' ids: of those with a page on Nexus Mods that has a picture.
+ */
+export function Thumbnails(gameID: string, profileID: string): $CancellablePromise<{ [_ in string]?: string } | null> {
+    return $Call.ByID(2557614877, gameID, profileID);
 }

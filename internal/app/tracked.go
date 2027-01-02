@@ -18,10 +18,10 @@ type tracked struct {
 }
 
 // track lists a download of InstallService's for a profile of a game, under
-// name, until finish; key names the package, so that the plan that
+// name and with picture, until finish; key names the package, so that the plan that
 // downloads it and the install that unpacks it are the same entry. Cancel
 // calls cancel.
-func (s *DownloadService) track(gameID, profileID, key, name string, cancel context.CancelFunc) *tracked {
+func (s *DownloadService) track(gameID, profileID, key, name, picture string, cancel context.CancelFunc) *tracked {
 	gameName := gameID
 	if g, err := s.lib.GetGame(gameID); err == nil {
 		gameName = g.Name
@@ -37,7 +37,7 @@ func (s *DownloadService) track(gameID, profileID, key, name string, cancel cont
 		s.downloads = slices.Delete(s.downloads, i, i+1)
 	} else {
 		s.nextID++
-		d = &Download{ID: fmt.Sprint(s.nextID), GameID: gameID, GameName: gameName, ProfileID: profileID, Name: name, Source: "thunderstore", key: key}
+		d = &Download{ID: fmt.Sprint(s.nextID), GameID: gameID, GameName: gameName, ProfileID: profileID, Name: name, Picture: picture, Source: "thunderstore", key: key}
 	}
 	// Installed by InstallService, not by the main window's queue.
 	d.taken = true

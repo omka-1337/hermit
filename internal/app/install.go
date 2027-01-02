@@ -29,14 +29,15 @@ func NewInstallService(lib *library.Library, installer *modinstall.Installer, gh
 
 // follow runs an install from Thunderstore as an entry of the downloads, one
 // however many packages it takes, which can cancel it from there. key names
-// the package, so that its plan and its install share the entry.
-func follow[T any](s *InstallService, ctx context.Context, gameID, profileID, key, name string, run func(ctx context.Context, progress func(modinstall.Progress)) (T, error)) (T, error) {
+// the package, so that its plan and its install share the entry, and picture
+// is the address of its icon.
+func follow[T any](s *InstallService, ctx context.Context, gameID, profileID, key, name, picture string, run func(ctx context.Context, progress func(modinstall.Progress)) (T, error)) (T, error) {
 	if s.downloads == nil {
 		return run(ctx, emitProgress)
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	t := s.downloads.track(gameID, profileID, gameID+"/"+profileID+"/"+key, name, cancel)
+	t := s.downloads.track(gameID, profileID, gameID+"/"+profileID+"/"+key, name, picture, cancel)
 	out, err := run(ctx, func(p modinstall.Progress) {
 		emitProgress(p)
 		t.progress(p)
@@ -55,7 +56,7 @@ func emitProgress(p modinstall.Progress) {
 // installing it would change, including conflicts with installed mods.
 func (s *InstallService) PlanInstall(ctx context.Context, gameID, profileID, namespace, name, version string, opts modinstall.Options) (modinstall.InstallPlan, error) {
 	ref := thunderstore.PackageRef{Namespace: namespace, Name: name, Version: version}
-	return follow(s, ctx, gameID, profileID, namespace+"-"+name, name, func(ctx context.Context, progress func(modinstall.Progress)) (modinstall.InstallPlan, error) {
+	return follow(s, ctx, gameID, profileID, namespace+"-"+name, name, thunderstoreIcon(ref), func(ctx context.Context, progress func(modinstall.Progress)) (modinstall.InstallPlan, error) {
 		return s.installer.PlanInstall(ctx, gameID, profileID, ref, opts, progress)
 	})
 }
@@ -65,7 +66,7 @@ func (s *InstallService) PlanInstall(ctx context.Context, gameID, profileID, nam
 // installed mods are uninstalled only if opts.ReplaceConflicts is set.
 func (s *InstallService) InstallPackage(ctx context.Context, gameID, profileID, namespace, name, version string, opts modinstall.Options) (library.Profile, error) {
 	ref := thunderstore.PackageRef{Namespace: namespace, Name: name, Version: version}
-	return follow(s, ctx, gameID, profileID, namespace+"-"+name, name, func(ctx context.Context, progress func(modinstall.Progress)) (library.Profile, error) {
+	return follow(s, ctx, gameID, profileID, namespace+"-"+name, name, thunderstoreIcon(ref), func(ctx context.Context, progress func(modinstall.Progress)) (library.Profile, error) {
 		return s.installer.Install(ctx, gameID, profileID, ref, opts, progress)
 	})
 }
@@ -91,7 +92,7 @@ func (s *InstallService) CheckUpdates(ctx context.Context, gameID, profileID str
 
 // UpdateAll updates every outdated mod, emitting InstallProgressEvent.
 func (s *InstallService) UpdateAll(ctx context.Context, gameID, profileID string) (modinstall.UpdateResult, error) {
-	return follow(s, ctx, gameID, profileID, "updates", "Updates", func(ctx context.Context, progress func(modinstall.Progress)) (modinstall.UpdateResult, error) {
+	return follow(s, ctx, gameID, profileID, "updates", "Updates", "", func(ctx context.Context, progress func(modinstall.Progress)) (modinstall.UpdateResult, error) {
 		return s.installer.UpdateAll(ctx, gameID, profileID, progress)
 	})
 }
@@ -101,16 +102,33 @@ func (s *InstallService) InstallModpack(ctx context.Context, gameID, namespace, 
 	ref := thunderstore.PackageRef{Namespace: namespace, Name: name, Version: version}
 	// A modpack is one entry: its mods are downloaded first and installed
 	// once they are all there.
-	return follow(s, ctx, gameID, "", "modpack/"+namespace+"-"+name, name, func(ctx context.Context, progress func(modinstall.Progress)) (library.Profile, error) {
+	return follow(s, ctx, gameID, "", "modpack/"+namespace+"-"+name, name, thunderstoreIcon(ref), func(ctx context.Context, progress func(modinstall.Progress)) (library.Profile, error) {
 		return s.installer.InstallAsNewProfile(ctx, gameID, profileName, ref, progress)
 	})
 }
 
 // UpdateMod updates one Thunderstore or GitHub mod to its latest version.
 func (s *InstallService) UpdateMod(ctx context.Context, gameID, profileID, modID string) (library.Profile, error) {
-	return follow(s, ctx, gameID, profileID, modID, modID, func(ctx context.Context, progress func(modinstall.Progress)) (library.Profile, error) {
+	return follow(s, ctx, gameID, profileID, modID, modID, s.installedIcon(gameID, profileID, modID), func(ctx context.Context, progress func(modinstall.Progress)) (library.Profile, error) {
 		return s.installer.UpdateMod(ctx, gameID, profileID, modID, progress)
 	})
+}
+
+// installedIcon is the address of the icon of a mod installed from
+// Thunderstore, "" for one from elsewhere.
+func (s *InstallService) installedIcon(gameID, profileID, modID string) string {
+	profile, err := s.lib.GetProfile(gameID, profileID)
+	if err != nil {
+		return ""
+	}
+	for _, m := range profile.Mods {
+		if m.ID == modID && m.Source.Type == library.SourceThunderstore {
+			if ref, err := thunderstore.ParseDependency(m.ID + "-" + m.Version); err == nil {
+				return thunderstoreIcon(ref)
+			}
+		}
+	}
+	return ""
 }
 
 // InspectFile reads a .zip or .dll mod file and suggests its author, name and version.

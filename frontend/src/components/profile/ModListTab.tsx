@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Browser } from "@wailsio/runtime";
 import { ModListService, NexusService, confirmDanger, errorMessage, Mod } from "../../api";
 import ContextMenu, { MenuAnchor, MenuItem } from "../ContextMenu";
+import RemoteImage from "../browse/RemoteImage";
 import EditableName from "../EditableName";
 import ImportMO2Modal from "../ImportMO2Modal";
 import { Button, ErrorText, inputClass, Spinner, Toggle } from "../ui";
@@ -9,6 +10,7 @@ import { useRefresh } from "../../refresh";
 import { useProfile } from "./ProfileContext";
 import RequirementsNotice, { RequirementsMark, useMissingRequirements } from "./RequirementsNotice";
 import { useDragReorder } from "./useDragReorder";
+import { useThumbnails } from "./useThumbnails";
 
 // ModListTab lists the mods of a profile of a game whose mods are deployed,
 // in the order they are deployed into the game: where two mods have the same
@@ -16,6 +18,8 @@ import { useDragReorder } from "./useDragReorder";
 // folded separator takes its mods along. Separators head groups of the mods
 // after them and fold them away. A right click on a row adds a separator next
 // to it or removes the row.
+// A mod from Nexus Mods has its picture before its name, to be found by in a
+// long list; the others leave its place empty, so that the names line up.
 // Over them is a warning of mods the enabled ones need and the profile lacks.
 // Clicking a mod shows its conflicts: in green the mods whose files it
 // replaces, in red the ones replacing its files.
@@ -45,6 +49,8 @@ export default function ModListTab() {
   const [conflicts, setConflicts] = useState<Record<string, Record<string, number>>>({});
   const mods = profile.mods ?? [];
   const missing = useMissingRequirements();
+  const pictures = useThumbnails();
+  const hasPictures = Object.keys(pictures).length > 0;
 
   // Which mods share files changes only when mods come or go, not when they
   // are moved or switched on and off.
@@ -323,17 +329,24 @@ export default function ModListTab() {
                 title={m.enabled ? "Disable" : "Enable"}
                 onChange={(enabled) => act(m.id, () => setEnabled(m.id, enabled))}
               />
-              <div className={`flex min-w-0 flex-col ${m.enabled ? "" : "opacity-50"}`}>
-                <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                  <span className="truncate">{m.name}</span>
-                  <RequirementsMark needs={missing[m.id]} />
-                  {busy === m.id && <Spinner />}
-                </span>
-                {m.notes && (
-                  <span className="truncate text-xs text-zinc-500" title={m.notes}>
-                    {m.notes}
-                  </span>
+              <div className={`flex min-w-0 items-center gap-3 ${m.enabled ? "" : "opacity-50"}`}>
+                {pictures[m.id] ? (
+                  <RemoteImage key={pictures[m.id]} src={pictures[m.id]} className="-my-1 h-10 w-[4.5rem] shrink-0 rounded" />
+                ) : (
+                  hasPictures && <span className="w-[4.5rem] shrink-0" />
                 )}
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                    <span className="truncate">{m.name}</span>
+                    <RequirementsMark needs={missing[m.id]} />
+                    {busy === m.id && <Spinner />}
+                  </span>
+                  {m.notes && (
+                    <span className="truncate text-xs text-zinc-500" title={m.notes}>
+                      {m.notes}
+                    </span>
+                  )}
+                </div>
               </div>
               <span className={`truncate text-sm text-zinc-400 ${m.enabled ? "" : "opacity-50"}`} title={m.version}>
                 {m.version}

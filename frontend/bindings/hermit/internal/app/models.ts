@@ -79,6 +79,12 @@ export interface Download {
     "error": string;
 
     /**
+     * Picture is the address of the mod's small picture, "" when it has none
+     * or it is not known.
+     */
+    "picture": string;
+
+    /**
      * Path is where the file is once it is there.
      */
     "path": string;

@@ -64,6 +64,9 @@ type Download struct {
 	Speed  int64          `json:"speed"`
 	Status DownloadStatus `json:"status"`
 	Error  string         `json:"error"`
+	// Picture is the address of the mod's small picture, "" when it has none
+	// or it is not known.
+	Picture string `json:"picture"`
 	// Path is where the file is once it is there.
 	Path string `json:"path"`
 	// Source is "nexus", or "thunderstore" for what InstallService
@@ -376,6 +379,7 @@ func (s *DownloadService) run() {
 
 func (s *DownloadService) download(ctx context.Context, d *Download) error {
 	c := s.client(s.stored().Key)
+	go s.findPicture(c, d)
 	file, err := c.File(ctx, d.link)
 	if err != nil {
 		return err

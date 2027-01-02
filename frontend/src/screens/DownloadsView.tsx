@@ -1,6 +1,7 @@
 import { Download, DownloadService, errorMessage } from "../api";
 import { stageColors, useDownloads, useNexusSetup } from "../downloads";
 import { formatBytes } from "../format";
+import RemoteImage from "../components/browse/RemoteImage";
 import { Button } from "../components/ui";
 
 const statusText: Record<string, string> = {
@@ -20,7 +21,7 @@ export default function DownloadsView({ onSetUp }: { onSetUp: () => void }) {
   const over = downloads.some((d) => d.status !== "queued" && d.status !== "downloading");
 
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-4 p-8">
+    <div className="mx-auto flex max-w-4xl flex-col gap-4 p-8">
       <div className="flex items-center gap-3">
         <h1 className="flex-1 text-2xl font-semibold">Downloads</h1>
         {over && (
@@ -57,6 +58,17 @@ function DownloadRow({ d }: { d: Download }) {
   const percent = `${Math.round((d.progress || 0) * 100)}%`;
   return (
     <li className="flex items-center gap-4 py-3">
+      {/* Nexus Mods' pictures are wide, Thunderstore's icons square; the
+          names line up after either, and where there is none yet. */}
+      <div className="flex h-12 w-[5.25rem] shrink-0 justify-center">
+        {d.picture && (
+          <RemoteImage
+            key={d.picture}
+            src={d.picture}
+            className={`h-12 rounded-md ${d.source === "thunderstore" ? "w-12" : "w-full"}`}
+          />
+        )}
+      </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="truncate text-sm font-medium">
           {d.name}

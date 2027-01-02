@@ -4,25 +4,28 @@ import (
 	"context"
 	"fmt"
 	"slices"
-	"sync"
 
 	"hermit/internal/library"
 	"hermit/internal/nexus"
 )
 
 // NexusService browses the mods Nexus Mods has for a game: searching them,
-// describing them, listing their files and the mods they need, which takes no
-// account.
+// describing them, listing their files and the mods they need, and showing
+// their pictures, which takes no account.
 type NexusService struct {
 	lib    *library.Library
 	client *nexus.Client
 
-	// mu guards the file of what mods need.
-	mu sync.Mutex
+	needs      learnt[[]nexus.Requirement]
+	thumbnails learnt[string]
 }
 
 func NewNexusService(lib *library.Library, agent string) *NexusService {
-	return &NexusService{lib: lib, client: &nexus.Client{UserAgent: agent}}
+	return &NexusService{
+		lib: lib, client: &nexus.Client{UserAgent: agent},
+		needs:      learnt[[]nexus.Requirement]{file: "nexus-requirements.json"},
+		thumbnails: learnt[string]{file: "nexus-thumbnails.json"},
+	}
 }
 
 // Search finds mods of a game on Nexus Mods; opts.Game is filled in from

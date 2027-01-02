@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -23,6 +24,17 @@ func TestDownloads(t *testing.T) {
 		if r.URL.Path == "/files/SkyUI.7z" {
 			fileHits.Add(1)
 			w.Write([]byte("archive"))
+			return
+		}
+		if r.URL.Path == "/v2/graphql" {
+			body, _ := io.ReadAll(r.Body)
+			if strings.Contains(string(body), "game(domainName") {
+				w.Write([]byte(`{"data":{"game":{"id":1704}}}`))
+				return
+			}
+			// Slower than the download, which does not wait for it.
+			time.Sleep(50 * time.Millisecond)
+			w.Write([]byte(`{"data":{"legacyMods":{"nodes":[{"modId":12604,"thumbnailUrl":"https://example.com/skyui.png"}]}}}`))
 			return
 		}
 		if r.Header.Get("apikey") != "secret" {
@@ -106,6 +118,16 @@ func TestDownloads(t *testing.T) {
 		t.Errorf("taken twice: %+v", got)
 	}
 
+	for range 200 {
+		if d = s.List()[0]; d.Picture != "" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if d.Picture != "https://example.com/skyui.png" {
+		t.Errorf("picture %q", d.Picture)
+	}
+
 	// The profile has the archive: it is not downloaded again.
 	if err := s.HandleNXM(link); err != nil {
 		t.Fatal(err)
@@ -121,16 +143,16 @@ func TestTrackedInstall(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := NewDownloadService(lib, t.TempDir(), "test")
-	plan := s.track("game", "", "game//modpack/Author-Pack", "Pack", nil)
+	plan := s.track("game", "", "game//modpack/Author-Pack", "Pack", "https://example.com/pack.png", nil)
 	// Two of four packages there, the third half way.
 	plan.progress(modinstall.Progress{Stage: modinstall.StageDownload, Done: 50, Total: 100, Step: 2, Steps: 4})
-	if d := s.List()[0]; d.Stage != StageDownload || d.Progress != 0.625 || d.Source != "thunderstore" || d.Status != DownloadRunning {
+	if d := s.List()[0]; d.Stage != StageDownload || d.Progress != 0.625 || d.Source != "thunderstore" || d.Picture != "https://example.com/pack.png" || d.Status != DownloadRunning {
 		t.Errorf("downloading: %+v", d)
 	}
 	plan.finish(nil)
 
 	// The install that follows carries on the same entry, unpacking.
-	install := s.track("game", "", "game//modpack/Author-Pack", "Pack", nil)
+	install := s.track("game", "", "game//modpack/Author-Pack", "Pack", "", nil)
 	install.progress(modinstall.Progress{Stage: modinstall.StageInstall, Step: 3, Steps: 4})
 	list := s.List()
 	if len(list) != 1 || list[0].Stage != StageUnpack || list[0].Progress != 0.5 {
@@ -145,7 +167,7 @@ func TestTrackedInstall(t *testing.T) {
 		t.Errorf("handed over for installing: %+v", taken)
 	}
 
-	failed := s.track("game", "default", "game/default/Other-Mod", "Mod", nil)
+	failed := s.track("game", "default", "game/default/Other-Mod", "Mod", "", nil)
 	failed.finish(errors.New("no such package"))
 	if d := s.List()[1]; d.Status != DownloadFailed || d.Error != "no such package" {
 		t.Errorf("failed: %+v", d)
